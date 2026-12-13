@@ -10,11 +10,13 @@
 param(
     [ValidateSet("ping", "probe_all", "dump_sdk", "dump_jmap", "dump_objects", "lua")]
     [string]$Command = "probe_all",
-    [string]$GameRoot = "C:\Program Files (x86)\Steam\steamapps\common\PUKEY_GODDESS_SHOT_TRICK",
+    [string]$GameRoot = "",
     [int]$TimeoutSeconds = 60
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "resolve_game_root.ps1")
+$GameRoot = Resolve-TipsyGameRoot -GameRoot $GameRoot
 
 $ue4ssDir = Join-Path $GameRoot "PUKEY_GODDESS_SHOT_TRICK\Binaries\Win64\ue4ss"
 $cmdFile  = Join-Path $ue4ssDir "probe_cmd.txt"

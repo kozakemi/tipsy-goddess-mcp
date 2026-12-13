@@ -15,7 +15,7 @@ uv sync --locked --extra dev --python 3.12
 .\scripts\ue4ss_setup\deploy_mod.ps1
 ```
 
-默认游戏目录为 `C:\Program Files (x86)\Steam\steamapps\common\PUKEY_GODDESS_SHOT_TRICK`。如果 Steam 游戏装在其他路径，请给两个脚本都传入 `-GameRoot "<你的游戏目录>"`。`install_ue4ss.ps1` 默认直连下载 RE-UE4SS；如需代理或本地压缩包，可传入 `-Proxy "http://127.0.0.1:<端口>"` 或 `-ZipPath "<zip 路径>"`。
+两个脚本会自动从 Steam 注册表与库目录探测游戏安装位置（也支持通过环境变量 `TIPSY_GAME_ROOT` 或参数 `-GameRoot "<你的游戏目录>"` 显式指定，未命中时回退到 `C:\Program Files (x86)\Steam\steamapps\common\PUKEY_GODDESS_SHOT_TRICK`）。`install_ue4ss.ps1` 默认直连下载 RE-UE4SS；如需代理或本地压缩包，可传入 `-Proxy "http://127.0.0.1:<端口>"` 或 `-ZipPath "<zip 路径>"`。
 
 需要自定义设置时，将 [config.example.toml](config.example.toml) 复制为本机的 `config.toml`。部署脚本将仓库和虚拟环境路径写入启动器。移动仓库、首次创建配置、更新 Lua 或正式素材后，请关掉游戏再运行 `deploy_mod.ps1`。只更新 Python 或规则文件时重启 MCP 服务即可。
 

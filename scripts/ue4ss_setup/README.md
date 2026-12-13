@@ -26,7 +26,7 @@ To also enable the diagnostic `BacchusProbe` reflection mod:
 .\scripts\ue4ss_setup\install_ue4ss.ps1 -EnableProbe
 ```
 
-> Default `-GameRoot` is `C:\Program Files (x86)\Steam\steamapps\common\PUKEY_GODDESS_SHOT_TRICK`. Pass `-GameRoot "<your Steam install path>"` if your Steam library is elsewhere. GitHub downloads connect directly by default; pass `-Proxy "http://127.0.0.1:<port>"` or a local archive via `-ZipPath` if needed.
+> All setup scripts auto-detect the Steam installation via Steam's registry entry and `libraryfolders.vdf` (override with `-GameRoot "<your Steam install path>"` or `$env:TIPSY_GAME_ROOT`; falls back to `C:\Program Files (x86)\Steam\steamapps\common\PUKEY_GODDESS_SHOT_TRICK`). GitHub downloads connect directly by default; pass `-Proxy "http://127.0.0.1:<port>"` or a local archive via `-ZipPath` if needed.
 
 ## Deploy or update TipsyGoddessMCP
 

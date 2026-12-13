@@ -19,12 +19,14 @@
     .\scripts\ue4ss_setup\deploy_mod.ps1 -GameRoot "C:\Program Files (x86)\Steam\steamapps\common\PUKEY_GODDESS_SHOT_TRICK"
 #>
 param(
-    [string]$GameRoot = "C:\Program Files (x86)\Steam\steamapps\common\PUKEY_GODDESS_SHOT_TRICK",
+    [string]$GameRoot = "",
     [string]$IpcDir = "",
     [switch]$Disable
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "resolve_game_root.ps1")
+$GameRoot = Resolve-TipsyGameRoot -GameRoot $GameRoot
 
 # 1. Refuse to modify while game is running
 $running = Get-Process | Where-Object { $_.ProcessName -like "*PUKEY*" -or $_.ProcessName -like "*Bacchus*" }

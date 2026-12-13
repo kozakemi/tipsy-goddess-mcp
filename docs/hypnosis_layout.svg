@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <title>催眠卡演出 · 四选一构图参考</title>
+  <desc>透明定位图，按 1920 × 1080 等比叠加。仅用于检查构图，导出前隐藏。</desc>
+  <style>
+    text { font-family: "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; text-anchor: middle; font-size: 24px; fill: white }
+    .choice { fill: #1c1020; fill-opacity: .86; stroke: #fff; stroke-width: 2 }
+    .option { font-size: 29px; font-weight: bold }
+  </style>
+  <rect x="1320" y="260" width="390" height="245" rx="32" fill="#12f5c1" fill-opacity=".1" stroke="#28f1c4" stroke-width="3" stroke-dasharray="14 7"/>
+  <path d="M1320 382.5H1710" stroke="#28f1c4" stroke-width="2" stroke-dasharray="5 9" />
+  <rect x="1380" y="194" width="270" height="52" rx="8" fill="#06352d" fill-opacity=".9"/>
+  <text x="1515" y="229">双眼建议落点</text>
+  <rect class="choice" x="257.25" y="352.25" width="469.5" height="81.5" rx="16"/>
+  <text class="option" x="492" y="403">这回合你先选！</text>
+  <rect class="choice" x="257.25" y="450.25" width="469.5" height="81.5" rx="16"/>
+  <text class="option" x="492" y="501">选这个！</text>
+  <rect fill="#e30051" x="257.25" y="548.25" width="469.5" height="81.5" rx="16"/>
+  <text class="option" x="492" y="599">吻我！</text>
+  <rect class="choice" x="257.25" y="646.25" width="469.5" height="81.5" rx="16"/>
+  <text class="option" x="492" y="697">你别喝了！</text>
+  <rect x="36" y="990" width="510" height="56" rx="8" fill="#160e1c" fill-opacity=".85"/>
+  <text x="291" y="1027">1920 × 1080　构图参考层 · 导出前隐藏</text>
+</svg>

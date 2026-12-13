@@ -1,0 +1,18 @@
+# 项目文档
+
+玩法 v2.0 · MCP 协议 v1.2
+
+| 想了解什么 | 从这里开始 |
+| --- | --- |
+| 安装、接入、玩法与测试命令 | [项目首页](../README.md) · [RE-UE4SS 安装和部署](../scripts/ue4ss_setup/README.md) |
+| 玩家和梵能看到什么 | [规则书](../data/rules.md) · [玩家人设](../data/persona_darling.md) · [梵的人设](../data/persona_femme_soule.md) |
+| 数值、原生控件、事件时机 | [玩法实现与验收](directive_system_design.md) · [Lua 参数](../ue4ss_mod/TipsyGoddessMCP/Scripts/config.lua) |
+| 席位、指令、错误码 | [协议](protocol.md) 第 8 节涵盖新增机制，第 1–7 节保留旧版示例 |
+| 替换卡面、视频和语音 | [演出说明](hypnosis_animation_brief.md) · [定位图](hypnosis_layout.svg) · [语音索引](voice_inventory.md) |
+| UE 控件和回调 | [游戏 API 映射](reflection/game_api_map.md) |
+| 协议与版权声明 | [非商业许可](../LICENSE) · [第三方与版权说明](../THIRD_PARTY_NOTICES.md) |
+
+## 说明
+
+- 本开源仓库不含游戏本体、不含 UE4SS 导出的 C++ SDK 头文件（`docs/reflection/headers/*.hpp`）及原始全量本地化 dump（`docs/reflection/runtime_localization_dump.json`）。如需本机核对 UE 反射符号，可在自己的正版游戏上通过 `BacchusProbe` 或 UE4SS `Ctrl+H` 本地导出。
+- 运行时正式演出视频与 UI 素材位于 [ue4ss_mod/TipsyGoddessMCP/assets/](../ue4ss_mod/TipsyGoddessMCP/assets/)；分层草稿、中间渲染视频及本机录屏不随开源仓库分发。

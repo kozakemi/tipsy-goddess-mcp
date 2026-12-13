@@ -1,0 +1,3333 @@
+{
+  "schema_version": "1.1",
+  "status": "runtime_verified_live_dump",
+  "game_info": {
+    "internal_title": "PUKEY GODDESS SHOT TRICK",
+    "english_title": "Drunken Goddess Reflux",
+    "chinese_title": "酒鬼女神的酒诡",
+    "japanese_title": "PUKEY GODDESS SHOT TRICK",
+    "steam_app_id": 4150720,
+    "engine": "UE5.8-CL-58902052",
+    "core_module": "/Script/Bacchus"
+  },
+  "enrichment_schema": {
+    "description": "Live-verified localization and gameplay catalog merged directly from RE-UE4SS runtime dump (docs/reflection/runtime_localization_dump.json) covering all 12 drinks, 21 trick card assets, 19 Femme rules, and 54 souls with official zh-Hans / en / ja strings and exact numeric thresholds.",
+    "runtime_source_tables": {
+      "drinks": "DA_LocalizeTextData_Drink",
+      "trick_cards": "DA_LocalizeTextData_Trick",
+      "femme_rules": "DA_LocalizeTextData_FamRule",
+      "souls": "DA_LocalizeTextData_SoulsSkill",
+      "help": "DA_LocalizeTextData_Help"
+    },
+    "source_dump": "docs/reflection/runtime_localization_dump.json",
+    "languages": [
+      "zh-Hans",
+      "en",
+      "ja"
+    ]
+  },
+  "trick_cards": {
+    "DA_SkillItemV2_0001": {
+      "runtime_asset_id": "DA_SkillItemV2_0001",
+      "skill_item_id": 1,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Check",
+        "Check",
+        "查验",
+        "チェック",
+        "DA_SkillItemV2_Peek"
+      ],
+      "category": "base",
+      "sin_affinity": null,
+      "is_enabled": true,
+      "can_select": true,
+      "auto_remove": false,
+      "requires_target_glass": true,
+      "requires_unopened_glass": true,
+      "starts_glass_selection_immediately": false,
+      "required_alcohol": 1,
+      "rank_required_alcohol": [
+        1,
+        13,
+        25,
+        37
+      ],
+      "random_draw_rate": 70,
+      "granted_by_drink": null,
+      "names": {
+        "zh-Hans": "查验",
+        "en": "Check",
+        "ja": "チェック"
+      },
+      "descriptions": {
+        "zh-Hans": "点燃火焰，辨认一只酒杯里酒的种类。",
+        "en": "Light a fire to check the contents of a glass.",
+        "ja": "火をつけて、グラスひとつの中身を確認する"
+      },
+      "levels": {
+        "Lv. 1": {
+          "required_alcohol": 1,
+          "descriptions": {
+            "zh-Hans": "点燃火焰，辨认一只酒杯里酒的种类。",
+            "en": "Light a fire to check the contents of a glass.",
+            "ja": "火をつけて、グラスひとつの中身を確認する"
+          }
+        },
+        "Lv. 2": {
+          "required_alcohol": 13,
+          "descriptions": {
+            "zh-Hans": "点燃火焰，辨认一只酒杯里酒的种类。\n有30%的概率额外随机辨认出一杯酒。",
+            "en": "Light a fire to check the contents of a glass.\n30% chance to check another random glass.",
+            "ja": "火をつけて、グラスひとつの中身を確認する\n30%の確率でランダムにもうひとつ確認する"
+          }
+        },
+        "Lv. 3": {
+          "required_alcohol": 25,
+          "descriptions": {
+            "zh-Hans": "点燃火焰，辨认一只酒杯里酒的种类。\n有60%的概率额外随机辨认出一杯酒。",
+            "en": "Light a fire to check the contents of a glass.\n60% chance to check another random glass.",
+            "ja": "火をつけて、グラスひとつの中身を確認する\n60%の確率でランダムにもうひとつ確認する"
+          }
+        },
+        "Lv. MAX": {
+          "required_alcohol": 37,
+          "descriptions": {
+            "zh-Hans": "点燃火焰，辨认一只酒杯里酒的种类。\n有90%的概率额外随机辨认出一杯酒。",
+            "en": "Light a fire to check the contents of a glass.\n90% chance to check another random glass.",
+            "ja": "火をつけて、グラスひとつの中身を確認する\n90%の確率でランダムにもうひとつ確認する"
+          }
+        }
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Check.png"
+    },
+    "DA_SkillItemV2_0002": {
+      "runtime_asset_id": "DA_SkillItemV2_0002",
+      "skill_item_id": 2,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Twohand",
+        "Double-Fist",
+        "双杯双饮",
+        "トゥーハンド"
+      ],
+      "category": "base",
+      "sin_affinity": null,
+      "is_enabled": true,
+      "can_select": true,
+      "auto_remove": false,
+      "requires_target_glass": false,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": true,
+      "required_alcohol": 2,
+      "rank_required_alcohol": [
+        2,
+        14,
+        26,
+        38
+      ],
+      "random_draw_rate": 20,
+      "granted_by_drink": null,
+      "names": {
+        "zh-Hans": "双杯双饮",
+        "en": "Double-Fist",
+        "ja": "トゥーハンド"
+      },
+      "descriptions": {
+        "zh-Hans": "选定2杯酒饮用。\n※使用后立即进入选杯环节。",
+        "en": "Choose two glasses to drink.\nUsing this card will immediately start the glass selection phase.",
+        "ja": "グラスをふたつ選んで飲む\n※使うと即座にグラス選択フェーズへ"
+      },
+      "levels": {
+        "Lv. 1": {
+          "required_alcohol": 2,
+          "descriptions": {
+            "zh-Hans": "选定2杯酒饮用。\n※使用后立即进入选杯环节。",
+            "en": "Choose two glasses to drink.\nUsing this card will immediately start the glass selection phase.",
+            "ja": "グラスをふたつ選んで飲む\n※使うと即座にグラス選択フェーズへ"
+          }
+        },
+        "Lv. 2": {
+          "required_alcohol": 14,
+          "descriptions": {
+            "zh-Hans": "选定2杯酒饮用，有10%的概率使醉酒度上升量减半。\n※使用后立即进入选杯环节。",
+            "en": "Choose two glasses to drink. 10% chance to halve your intoxication gain from them.\nUsing this card will immediately start the glass selection phase.",
+            "ja": "グラスをふたつ選んで飲む。10%の確率で酔い度上昇値が半減する\n※使うと即座にグラス選択フェーズへ"
+          }
+        },
+        "Lv. 3": {
+          "required_alcohol": 26,
+          "descriptions": {
+            "zh-Hans": "选定2杯酒饮用，有25%的概率使醉酒度上升量减半。\n※使用后立即进入选杯环节。",
+            "en": "Choose two glasses to drink. 25% chance to halve your intoxication gain from them.\nUsing this card will immediately start the glass selection phase.",
+            "ja": "グラスをふたつ選んで飲む。25%の確率で酔い度上昇値が半減する\n※使うと即座にグラス選択フェーズへ"
+          }
+        },
+        "Lv. MAX": {
+          "required_alcohol": 38,
+          "descriptions": {
+            "zh-Hans": "选定2杯酒饮用，有50%的概率使醉酒度上升量减半。\n※使用后立即进入选杯环节。",
+            "en": "Choose two glasses to drink. 50% chance to halve your intoxication gain from them.\nUsing this card will immediately start the glass selection phase.",
+            "ja": "グラスをふたつ選んで飲む。50%の確率で酔い度上昇値が半減する\n※使うと即座にグラス選択フェーズへ"
+          }
+        }
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Twohand.png"
+    },
+    "DA_SkillItemV2_0003": {
+      "runtime_asset_id": "DA_SkillItemV2_0003",
+      "skill_item_id": 3,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Cooldown",
+        "Cool Off",
+        "冷静",
+        "クールダウン"
+      ],
+      "category": "base",
+      "sin_affinity": null,
+      "is_enabled": true,
+      "can_select": true,
+      "auto_remove": false,
+      "requires_target_glass": false,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": false,
+      "required_alcohol": 2,
+      "rank_required_alcohol": [
+        2,
+        14,
+        26,
+        38
+      ],
+      "random_draw_rate": 10,
+      "granted_by_drink": null,
+      "names": {
+        "zh-Hans": "冷静",
+        "en": "Cool Off",
+        "ja": "クールダウン"
+      },
+      "descriptions": {
+        "zh-Hans": "用冰锥来冷静一下。\n自身醉酒度 -8，醉酒度上限 -3。",
+        "en": "Use an ice pick to cool off.\nReduce your intoxication by 8. Reduce your max intoxication by 3",
+        "ja": "アイスピックでクールダウン\n自分の酔い度を -8し、酔い度上限を恒常的に -3 する"
+      },
+      "levels": {
+        "Lv. 1": {
+          "required_alcohol": 2,
+          "descriptions": {
+            "zh-Hans": "用冰锥来冷静一下。\n自身醉酒度 -8，醉酒度上限 -3。",
+            "en": "Use an ice pick to cool off.\nReduce your intoxication by 8. Reduce your max intoxication by 3",
+            "ja": "アイスピックでクールダウン\n自分の酔い度を -8し、酔い度上限を恒常的に -3 する"
+          }
+        },
+        "Lv. 2": {
+          "required_alcohol": 14,
+          "descriptions": {
+            "zh-Hans": "用冰锥来冷静一下。\n自身醉酒度 -8，醉酒度上限 -2。",
+            "en": "Use an ice pick to cool off.\nReduce your intoxication by 8. Reduce your max intoxication by 2.",
+            "ja": "アイスピックでクールダウン\n自分の酔い度を -8し、酔い度上限を恒常的に -2 する"
+          }
+        },
+        "Lv. 3": {
+          "required_alcohol": 26,
+          "descriptions": {
+            "zh-Hans": "用冰锥来冷静一下。\n自身醉酒度 -8，醉酒度上限 -1。",
+            "en": "Use an ice pick to cool off.\nReduce your intoxication by 8. Reduce your max intoxication by 1.",
+            "ja": "アイスピックでクールダウン\n自分の酔い度を -8し、酔い度上限を恒常的に -1 する"
+          }
+        },
+        "Lv. MAX": {
+          "required_alcohol": 38,
+          "descriptions": {
+            "zh-Hans": "用冰锥来冷静一下。\n自身醉酒度 -10，醉酒度上限 -1。",
+            "en": "Use an ice pick to cool off.\nReduce your intoxication by 10. Reduce your max intoxication by 1.",
+            "ja": "アイスピックでクールダウン\n自分の酔い度を -10し、酔い度上限を恒常的に -1 する"
+          }
+        }
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Cooldown.png"
+    },
+    "DA_SkillItemV2_0004": {
+      "runtime_asset_id": "DA_SkillItemV2_0004",
+      "skill_item_id": 4,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Demonblessing",
+        "Demon's Blessing",
+        "恶魔的祝福",
+        "悪魔の祝福"
+      ],
+      "category": "house_special",
+      "sin_affinity": "Greed",
+      "is_enabled": true,
+      "can_select": true,
+      "auto_remove": false,
+      "requires_target_glass": true,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": false,
+      "required_alcohol": 10,
+      "rank_required_alcohol": [
+        10,
+        22,
+        34,
+        46
+      ],
+      "random_draw_rate": 0,
+      "granted_by_drink": "DA_Drink_0090",
+      "names": {
+        "zh-Hans": "恶魔的祝福",
+        "en": "Demon's Blessing",
+        "ja": "悪魔の祝福"
+      },
+      "descriptions": {
+        "zh-Hans": "向恶魔祈祷，\n使所选的一杯酒度数变为2倍。",
+        "en": "Pray to the demon.\nDoubles the ABV of one glass of your choice.",
+        "ja": "悪魔にお祈り\n選んだグラスひとつの度数が2倍になる"
+      },
+      "levels": {
+        "Lv. 1": {
+          "required_alcohol": 10,
+          "descriptions": {
+            "zh-Hans": "向恶魔祈祷，\n使所选的一杯酒度数变为2倍。",
+            "en": "Pray to the demon.\nDoubles the ABV of one glass of your choice.",
+            "ja": "悪魔にお祈り\n選んだグラスひとつの度数が2倍になる"
+          }
+        },
+        "Lv. 2": {
+          "required_alcohol": 22,
+          "descriptions": {
+            "zh-Hans": "向恶魔祈祷，\n使所选的一杯酒度数变为3倍。",
+            "en": "Pray to the demon.\nTriples the ABV of one glass of your choice.",
+            "ja": "悪魔にお祈り\n選んだグラスひとつの度数が3倍になる"
+          }
+        },
+        "Lv. 3": {
+          "required_alcohol": 34,
+          "descriptions": {
+            "zh-Hans": "向恶魔祈祷，\n使所选的一杯酒度数变为4倍。",
+            "en": "Pray to the demon.\nQuadruples the ABV of one glass of your choice.",
+            "ja": "悪魔にお祈り\n選んだグラスひとつの度数が4倍になる"
+          }
+        },
+        "Lv. MAX": {
+          "required_alcohol": 46,
+          "descriptions": {
+            "zh-Hans": "向恶魔祈祷，\n使所选的一杯酒度数变为5倍。",
+            "en": "Pray to the demon.\nQuintuples the ABV of one glass of your choice.",
+            "ja": "悪魔にお祈り\n選んだグラスひとつの度数が5倍になる"
+          }
+        }
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Demonblessing.png"
+    },
+    "DA_SkillItemV2_0005": {
+      "runtime_asset_id": "DA_SkillItemV2_0005",
+      "skill_item_id": 5,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Madnessbell",
+        "Bell of Confusion",
+        "错乱之钟",
+        "錯乱の鐘"
+      ],
+      "category": "house_special",
+      "sin_affinity": "Sloth",
+      "is_enabled": true,
+      "can_select": true,
+      "auto_remove": false,
+      "requires_target_glass": false,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": true,
+      "required_alcohol": 10,
+      "rank_required_alcohol": [
+        10,
+        22,
+        34,
+        46
+      ],
+      "random_draw_rate": 0,
+      "granted_by_drink": "DA_Drink_0060",
+      "names": {
+        "zh-Hans": "错乱之钟",
+        "en": "Bell of Confusion",
+        "ja": "錯乱の鐘"
+      },
+      "descriptions": {
+        "zh-Hans": "使梵陷入精神错乱，令其喝下两杯酒。有50%的概率失败。\n※使用后立即进入选杯环节。",
+        "en": "Femme gets confused and drinks 2 glasses. 50% chance to fail.\nUsing this card will immediately start the glass selection phase.",
+        "ja": "錯乱したファムが2杯飲む。50%の確率で失敗する\n※即座にグラス選択へ移行"
+      },
+      "levels": {
+        "Lv. 1": {
+          "required_alcohol": 10,
+          "descriptions": {
+            "zh-Hans": "使梵陷入精神错乱，令其喝下两杯酒。有50%的概率失败。\n※使用后立即进入选杯环节。",
+            "en": "Femme gets confused and drinks 2 glasses. 50% chance to fail.\nUsing this card will immediately start the glass selection phase.",
+            "ja": "錯乱したファムが2杯飲む。50%の確率で失敗する\n※即座にグラス選択へ移行"
+          }
+        },
+        "Lv. 2": {
+          "required_alcohol": 22,
+          "descriptions": {
+            "zh-Hans": "使梵陷入精神错乱，令其喝下两杯酒。有30%的概率失败。\n※使用后立即进入选杯环节。",
+            "en": "Femme gets confused and drinks 2 glasses. 30% chance to fail.\nUsing this card will immediately start the glass selection phase.",
+            "ja": "錯乱したファムが2杯飲む。30%の確率で失敗する\n※即座にグラス選択へ移行"
+          }
+        },
+        "Lv. 3": {
+          "required_alcohol": 34,
+          "descriptions": {
+            "zh-Hans": "使梵陷入精神错乱，令其喝下两杯酒。有10%的概率失败。\n※使用后立即进入选杯环节。",
+            "en": "Femme gets confused and drinks 2 glasses. 10% chance to fail.\nUsing this card will immediately start the glass selection phase.",
+            "ja": "錯乱したファムが2杯飲む。10%の確率で失敗する\n※即座にグラス選択へ移行"
+          }
+        },
+        "Lv. MAX": {
+          "required_alcohol": 46,
+          "descriptions": {
+            "zh-Hans": "使梵陷入精神错乱，令其喝下两杯酒。必定成功。\n※使用后立即进入选杯环节。",
+            "en": "Femme gets confused and drinks 2 glasses. Always succeeds.\nUsing this card will immediately start the glass selection phase.",
+            "ja": "錯乱したファムが2杯飲む。必ず成功する\n※即座にグラス選択へ移行"
+          }
+        }
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Madnessbell.png"
+    },
+    "DA_SkillItemV2_0006": {
+      "runtime_asset_id": "DA_SkillItemV2_0006",
+      "skill_item_id": 6,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Breakthrough",
+        "Breakthrough",
+        "碎杯破局",
+        "ブレイクスルー"
+      ],
+      "category": "house_special",
+      "sin_affinity": "Wrath",
+      "is_enabled": true,
+      "can_select": true,
+      "auto_remove": false,
+      "requires_target_glass": true,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": true,
+      "required_alcohol": 2,
+      "rank_required_alcohol": [
+        2,
+        14,
+        26,
+        38
+      ],
+      "random_draw_rate": 0,
+      "granted_by_drink": "DA_Drink_0080",
+      "names": {
+        "zh-Hans": "碎杯破局",
+        "en": "Breakthrough",
+        "ja": "ブレイクスルー"
+      },
+      "descriptions": {
+        "zh-Hans": "砸碎一个酒杯，跳过玩家的选杯。\n※使用后立即进入选杯环节。",
+        "en": "Smash a glass of your choice. You no longer get to pick your glass.\nUsing this card will immediately start the glass selection phase.",
+        "ja": "叩き割ってグラス選択をスキップする\n※即座にグラス選択へ移行"
+      },
+      "levels": {
+        "Lv. 1": {
+          "required_alcohol": 2,
+          "descriptions": {
+            "zh-Hans": "砸碎一个酒杯，跳过玩家的选杯。\n※使用后立即进入选杯环节。",
+            "en": "Smash a glass of your choice. You no longer get to pick your glass.\nUsing this card will immediately start the glass selection phase.",
+            "ja": "叩き割ってグラス選択をスキップする\n※即座にグラス選択へ移行"
+          }
+        },
+        "Lv. 2": {
+          "required_alcohol": 14,
+          "descriptions": {
+            "zh-Hans": "砸碎一个酒杯，跳过玩家的选杯。抽牌时有50%的概率获得1张查验。\n※使用后立即进入选杯环节。",
+            "en": "Smash a glass of your choice. You no longer get to pick your glass. 50% chance to gain a Check during the draw phase.\nUsing this card will immediately start the glass selection phase.",
+            "ja": "叩き割ってグラス選択をスキップする。ドロー時に50%の確率でチェックを1枚獲得する\n※即座にグラス選択へ移行"
+          }
+        },
+        "Lv. 3": {
+          "required_alcohol": 26,
+          "descriptions": {
+            "zh-Hans": "砸碎一个酒杯，跳过玩家的选杯。抽牌时获得1张查验。\n※使用后立即进入选杯环节。",
+            "en": "Smash a glass of your choice. You no longer get to pick your glass. Gain a Check during the draw phase.\nUsing this card will immediately start the glass selection phase.",
+            "ja": "叩き割ってグラス選択をスキップする。ドロー時にチェックを1枚獲得する\n※即座にグラス選択へ移行"
+          }
+        },
+        "Lv. MAX": {
+          "required_alcohol": 38,
+          "descriptions": {
+            "zh-Hans": "砸碎一个酒杯，跳过玩家的选杯。抽牌时获得2张查验。\n※使用后立即进入选杯环节。",
+            "en": "Smash a glass of your choice. You no longer get to pick your glass. Gain 2 Checks during the draw phase.\nUsing this card will immediately start the glass selection phase.",
+            "ja": "叩き割ってグラス選択をスキップする。ドロー時にチェックを2枚獲得する\n※使うと即座にグラス選択フェーズへ"
+          }
+        }
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Breakthrough.png"
+    },
+    "DA_SkillItemV2_0007": {
+      "runtime_asset_id": "DA_SkillItemV2_0007",
+      "skill_item_id": 7,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Doping",
+        "Doping",
+        "兴奋剂",
+        "ドーピング"
+      ],
+      "category": "house_special",
+      "sin_affinity": "Gluttony",
+      "is_enabled": true,
+      "can_select": true,
+      "auto_remove": false,
+      "requires_target_glass": false,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": false,
+      "required_alcohol": 1,
+      "rank_required_alcohol": [
+        1,
+        13,
+        25,
+        37
+      ],
+      "random_draw_rate": 0,
+      "granted_by_drink": "DA_Drink_0110",
+      "names": {
+        "zh-Hans": "兴奋剂",
+        "en": "Doping",
+        "ja": "ドーピング"
+      },
+      "descriptions": {
+        "zh-Hans": "根据饮用的酒杯数量，抽取等量的“恶魔之肝”。\n※“恶魔之肝”使醉酒度上升量 -1。",
+        "en": "Draw a \"Demon's Liver Lv. 1\" for each glass you've drunk.\nEach \"Demon's Liver Lv. 1\" reduces intoxication gain by 1.",
+        "ja": "飲んだグラスの数だけ悪魔の肝臓 Lv. 1をドローできる\n※悪魔の肝臓は酔い度上昇値を -1する"
+      },
+      "levels": {
+        "Lv. 1": {
+          "required_alcohol": 1,
+          "descriptions": {
+            "zh-Hans": "根据饮用的酒杯数量，抽取等量的“恶魔之肝”。\n※“恶魔之肝”使醉酒度上升量 -1。",
+            "en": "Draw a \"Demon's Liver Lv. 1\" for each glass you've drunk.\nEach \"Demon's Liver Lv. 1\" reduces intoxication gain by 1.",
+            "ja": "飲んだグラスの数だけ悪魔の肝臓 Lv. 1をドローできる\n※悪魔の肝臓は酔い度上昇値を -1する"
+          }
+        },
+        "Lv. 2": {
+          "required_alcohol": 13,
+          "descriptions": {
+            "zh-Hans": "根据饮用的酒杯数量，抽取等量的“恶魔之肝 Lv. 2”。\n※“恶魔之肝 Lv. 2”使醉酒度上升量 -2。",
+            "en": "Draw a \"Demon's Liver Lv. 2\" for each glass you've drunk.\nEach \"Demon's Liver Lv. 2\" reduces intoxication gain by 2.",
+            "ja": "飲んだグラスの数だけ悪魔の肝臓 Lv. 2をドローできる\n※悪魔の肝臓 Lv. 2は酔い度上昇値を -2する"
+          }
+        },
+        "Lv. 3": {
+          "required_alcohol": 25,
+          "descriptions": {
+            "zh-Hans": "根据饮用的酒杯数量，抽取等量的“恶魔之肝 Lv. 3”。\n※“恶魔之肝 Lv. 3”使醉酒度上升量 -3。",
+            "en": "Draw a \"Demon's Liver Lv. 3\" for each glass you've drunk.\nEach \"Demon's Liver Lv. 3\" reduces intoxication gain by 3.",
+            "ja": "飲んだグラスの数だけ悪魔の肝臓 Lv. 3をドローできる\n※悪魔の肝臓 Lv. 3は酔い度上昇値を -3する"
+          }
+        },
+        "Lv. MAX": {
+          "required_alcohol": 37,
+          "descriptions": {
+            "zh-Hans": "根据饮用的酒杯数量，抽取等量的“恶魔之肝 Lv. MAX”。\n※“恶魔之肝 Lv. MAX”使醉酒度上升量 -4。",
+            "en": "Draw a \"Demon's Liver Lv. MAX\" for each glass you've drunk.\nEach \"Demon's Liver Lv. MAX\" reduces intoxication gain by 4.",
+            "ja": "飲んだグラスの数だけ悪魔の肝臓 Lv. MAXをドローできる\n※悪魔の肝臓 Lv. MAXは酔い度上昇値を -4する"
+          }
+        }
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Doping.png"
+    },
+    "DA_SkillItemV2_0008": {
+      "runtime_asset_id": "DA_SkillItemV2_0008",
+      "skill_item_id": 8,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Heavenhell",
+        "Heaven or Hell",
+        "天堂地狱",
+        "天国地獄"
+      ],
+      "category": "house_special",
+      "sin_affinity": "Pride",
+      "is_enabled": true,
+      "can_select": true,
+      "auto_remove": false,
+      "requires_target_glass": true,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": false,
+      "required_alcohol": 2,
+      "rank_required_alcohol": [
+        2,
+        14,
+        26,
+        38
+      ],
+      "random_draw_rate": 0,
+      "granted_by_drink": "DA_Drink_0050",
+      "names": {
+        "zh-Hans": "天堂地狱",
+        "en": "Heaven or Hell",
+        "ja": "天国地獄"
+      },
+      "descriptions": {
+        "zh-Hans": "抛一枚硬币，视其正反，将一杯酒变为水或地狱生命之水。",
+        "en": "Flip a coin to turn one glass into either Water or Hellspirytus.",
+        "ja": "コイントスの表裏でグラスひとつをお水かヘルスピリタスに変化させる"
+      },
+      "levels": {
+        "Lv. 1": {
+          "required_alcohol": 2,
+          "descriptions": {
+            "zh-Hans": "抛一枚硬币，视其正反，将一杯酒变为水或地狱生命之水。",
+            "en": "Flip a coin to turn one glass into either Water or Hellspirytus.",
+            "ja": "コイントスの表裏でグラスひとつをお水かヘルスピリタスに変化させる"
+          }
+        },
+        "Lv. 2": {
+          "required_alcohol": 14,
+          "descriptions": {
+            "zh-Hans": "抛一枚硬币，视其正反，将一杯酒变为水或地狱生命之水。\n※硬币旋转速度降至50%。",
+            "en": "Flip a coin to turn one glass into either Water or Hellspirytus.\nThe coin spins at 50% speed.",
+            "ja": "コイントスの表裏でグラスひとつをお水かヘルスピリタスに変化させる\n※コインの回転速度が50%になる"
+          }
+        },
+        "Lv. 3": {
+          "required_alcohol": 26,
+          "descriptions": {
+            "zh-Hans": "抛一枚硬币，视其正反，将一杯酒变为水或地狱生命之水。\n※硬币旋转速度降至25%。",
+            "en": "Flip a coin to turn one glass into either Water or Hellspirytus.\nThe coin spins at 25% speed.",
+            "ja": "コイントスの表裏でグラスひとつをお水かヘルスピリタスに変化させる\n※コインの回転速度が25%になる"
+          }
+        },
+        "Lv. MAX": {
+          "required_alcohol": 38,
+          "descriptions": {
+            "zh-Hans": "抛一枚硬币，视其正反，将一杯酒变为水或地狱生命之水。\n※硬币旋转速度降至10%。",
+            "en": "Flip a coin to turn one glass into either Water or Hellspirytus.\nThe coin spins at 10% speed.",
+            "ja": "コイントスの表裏でグラスひとつをお水かヘルスピリタスに変化させる\n※コインの回転速度が10%になる"
+          }
+        }
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Heavenhell.png"
+    },
+    "DA_SkillItemV2_0009": {
+      "runtime_asset_id": "DA_SkillItemV2_0009",
+      "skill_item_id": 9,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Pukeykiss",
+        "Pukey Kiss",
+        "呕吐之吻",
+        "ピューキーキス"
+      ],
+      "category": "house_special",
+      "sin_affinity": "Lust",
+      "is_enabled": true,
+      "can_select": true,
+      "auto_remove": false,
+      "requires_target_glass": false,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": true,
+      "required_alcohol": 0,
+      "rank_required_alcohol": [
+        -4,
+        -3,
+        -2,
+        -1
+      ],
+      "random_draw_rate": 0,
+      "granted_by_drink": "DA_Drink_0070",
+      "names": {
+        "zh-Hans": "呕吐之吻",
+        "en": "Pukey Kiss",
+        "ja": "ピューキーキス"
+      },
+      "descriptions": {
+        "zh-Hans": "将本回合上升的全部醉酒度转移给梵·醺儿，并立即进入选杯阶段，下次抽牌后手牌清空。",
+        "en": "Shifts this turn's intoxication gain onto Femme Soule and moves straight to glass selection; after the next draw, your hand will be empty.",
+        "ja": "このターンの酔い度上昇をすべてファム・スールに転嫁\n※即座にグラス選択へ移行。次のドロー後、手札は0枚になる"
+      },
+      "levels": {
+        "Lv. 1": {
+          "required_alcohol": -4,
+          "descriptions": {
+            "zh-Hans": "将本回合上升的全部醉酒度转移给梵·醺儿，并立即进入选杯阶段，下次抽牌后手牌清空。",
+            "en": "Shifts this turn's intoxication gain onto Femme Soule and moves straight to glass selection; after the next draw, your hand will be empty.",
+            "ja": "このターンの酔い度上昇をすべてファム・スールに転嫁\n※即座にグラス選択へ移行。次のドロー後、手札は0枚になる"
+          }
+        },
+        "Lv. 2": {
+          "required_alcohol": -3,
+          "descriptions": {
+            "zh-Hans": "将本回合上升的全部醉酒度转移给梵·醺儿，并立即进入选杯阶段，下次抽牌后手牌仅剩1张查验。",
+            "en": "Shifts this turn's intoxication gain onto Femme Soule and moves straight to glass selection; after the next draw, your hand will hold only 1 Check.",
+            "ja": "このターンの酔い度上昇をすべてファム・スールに転嫁\n※即座にグラス選択へ移行。次のドロー後、手札はチェック1枚のみになる"
+          }
+        },
+        "Lv. 3": {
+          "required_alcohol": -2,
+          "descriptions": {
+            "zh-Hans": "将本回合上升的全部醉酒度转移给梵·醺儿，并立即进入选杯阶段，下次抽牌后手牌仅剩2张查验。",
+            "en": "Shifts this turn's intoxication gain onto Femme Soule and moves straight to glass selection; after the next draw, your hand will hold only 2 Checks.",
+            "ja": "このターンの酔い度上昇をすべてファム・スールに転嫁\n※即座にグラス選択へ移行。次のドロー後、手札はチェック2枚のみになる"
+          }
+        },
+        "Lv. MAX": {
+          "required_alcohol": -1,
+          "descriptions": {
+            "zh-Hans": "将本回合上升的全部醉酒度转移给梵·醺儿，并立即进入选杯阶段，下次抽牌后手牌仅剩3张查验。",
+            "en": "Shifts this turn's intoxication gain onto Femme Soule and moves straight to glass selection; after the next draw, your hand will hold only 3 Checks.",
+            "ja": "このターンの酔い度上昇をすべてファム・スールに転嫁\n※即座にグラス選択へ移行。次のドロー後、手札はチェック3枚のみになる"
+          }
+        }
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Pukeykiss.png"
+    },
+    "DA_SkillItemV2_0010": {
+      "runtime_asset_id": "DA_SkillItemV2_0010",
+      "skill_item_id": 10,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Resetshot",
+        "Resetting Shot",
+        "重置一饮",
+        "リセットショット"
+      ],
+      "category": "house_special",
+      "sin_affinity": "Envy",
+      "is_enabled": true,
+      "can_select": true,
+      "auto_remove": false,
+      "requires_target_glass": false,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": false,
+      "required_alcohol": 2,
+      "rank_required_alcohol": [
+        2,
+        14,
+        26,
+        38
+      ],
+      "random_draw_rate": 0,
+      "granted_by_drink": "DA_Drink_0100",
+      "names": {
+        "zh-Hans": "重置一饮",
+        "en": "Resetting Shot",
+        "ja": "リセットショット"
+      },
+      "descriptions": {
+        "zh-Hans": "手牌中的酒诡卡变为可出现的随机卡牌。",
+        "en": "Drunken Deception cards in your hand will turn into random ones from the current card pool.",
+        "ja": "手札の酩酊トリックカードが出現可能なランダムなものに変化する"
+      },
+      "levels": {
+        "Lv. 1": {
+          "required_alcohol": 2,
+          "descriptions": {
+            "zh-Hans": "手牌中的酒诡卡变为可出现的随机卡牌。",
+            "en": "Drunken Deception cards in your hand will turn into random ones from the current card pool.",
+            "ja": "手札の酩酊トリックカードが出現可能なランダムなものに変化する"
+          }
+        },
+        "Lv. 2": {
+          "required_alcohol": 14,
+          "descriptions": {
+            "zh-Hans": "手牌中的酒诡卡变为可出现的随机卡牌。\n有25%的概率额外获得一张查验。",
+            "en": "Drunken Deception cards in your hand will turn into random ones from the current card pool.\n25% chance to also gain a Check.",
+            "ja": "手札の酩酊トリックカードが出現可能なランダムなものに変化する\n25%の確率でチェックを1枚獲得する"
+          }
+        },
+        "Lv. 3": {
+          "required_alcohol": 26,
+          "descriptions": {
+            "zh-Hans": "手牌中的酒诡卡变为可出现的随机卡牌。\n有50%的概率额外获得一张查验。",
+            "en": "Drunken Deception cards in your hand will turn into random ones from the current card pool.\n50% chance to also gain a Check.",
+            "ja": "手札の酩酊トリックカードが出現可能なランダムなものに変化する\n50%の確率でチェックを1枚獲得する"
+          }
+        },
+        "Lv. MAX": {
+          "required_alcohol": 38,
+          "descriptions": {
+            "zh-Hans": "手牌中的酒诡卡变为可出现的随机卡牌。\n额外获得一张查验。",
+            "en": "Drunken Deception cards in your hand will turn into random ones from the current card pool.\nAlso gain a Check.",
+            "ja": "手札の酩酊トリックカードが出現可能なランダムなものに変化する\nチェックを必ず1枚獲得する"
+          }
+        }
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Resetshot.png"
+    },
+    "DA_SkillItemV2_0101": {
+      "runtime_asset_id": "DA_SkillItemV2_0101",
+      "skill_item_id": 101,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Demonliver",
+        "Demon's Liver Lv. 1",
+        "恶魔之肝 Lv. 1",
+        "悪魔の肝臓 Lv. 1"
+      ],
+      "category": "derived_passive_card",
+      "sin_affinity": "Gluttony",
+      "is_enabled": true,
+      "can_select": false,
+      "auto_remove": true,
+      "requires_target_glass": false,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": false,
+      "required_alcohol": 0,
+      "rank_required_alcohol": [],
+      "granted_by_drink": "DA_Drink_0110",
+      "names": {
+        "zh-Hans": "恶魔之肝 Lv. 1",
+        "en": "Demon's Liver Lv. 1",
+        "ja": "悪魔の肝臓 Lv. 1"
+      },
+      "descriptions": {
+        "zh-Hans": "使饮酒时的醉酒度上升量 -1。\n※2回合后消失。",
+        "en": "When you drink a glass, your intoxication gain is reduced by 1.\nThis card disappears after two turns.",
+        "ja": "グラスを飲んだときの酔い度上昇値を -1する\n※2ターンで消滅する"
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Demonliver.png"
+    },
+    "DA_SkillItemV2_0102": {
+      "runtime_asset_id": "DA_SkillItemV2_0102",
+      "skill_item_id": 102,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Demonliver",
+        "Demon's Liver Lv. 2",
+        "恶魔之肝 Lv. 2",
+        "悪魔の肝臓 Lv. 2"
+      ],
+      "category": "derived_passive_card",
+      "sin_affinity": "Gluttony",
+      "is_enabled": true,
+      "can_select": false,
+      "auto_remove": true,
+      "requires_target_glass": false,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": false,
+      "required_alcohol": 0,
+      "rank_required_alcohol": [],
+      "granted_by_drink": "DA_Drink_0110",
+      "names": {
+        "zh-Hans": "恶魔之肝 Lv. 2",
+        "en": "Demon's Liver Lv. 2",
+        "ja": "悪魔の肝臓 Lv. 2"
+      },
+      "descriptions": {
+        "zh-Hans": "使饮酒时的醉酒度上升量 -2。\n※2回合后消失。",
+        "en": "When you drink a glass, your intoxication gain is reduced by 2.\nThis card disappears after two turns.",
+        "ja": "グラスを飲んだときの酔い度上昇値を -2する\n※2ターンで消滅する"
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Demonliver.png"
+    },
+    "DA_SkillItemV2_0103": {
+      "runtime_asset_id": "DA_SkillItemV2_0103",
+      "skill_item_id": 103,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Demonliver",
+        "Demon's Liver Lv. 3",
+        "恶魔之肝 Lv. 3",
+        "悪魔の肝臓 Lv. 3"
+      ],
+      "category": "derived_passive_card",
+      "sin_affinity": "Gluttony",
+      "is_enabled": true,
+      "can_select": false,
+      "auto_remove": true,
+      "requires_target_glass": false,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": false,
+      "required_alcohol": 0,
+      "rank_required_alcohol": [],
+      "granted_by_drink": "DA_Drink_0110",
+      "names": {
+        "zh-Hans": "恶魔之肝 Lv. 3",
+        "en": "Demon's Liver Lv. 3",
+        "ja": "悪魔の肝臓 Lv. 3"
+      },
+      "descriptions": {
+        "zh-Hans": "使饮酒时的醉酒度上升量 -3。\n※2回合后消失。",
+        "en": "When you drink a glass, your intoxication gain is reduced by 3.\nThis card disappears after two turns.",
+        "ja": "グラスを飲んだときの酔い度上昇値を -3する\n※2ターンで消滅する"
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Demonliver.png"
+    },
+    "DA_SkillItemV2_0104": {
+      "runtime_asset_id": "DA_SkillItemV2_0104",
+      "skill_item_id": 104,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Demonliver",
+        "Demon's Liver Lv. MAX",
+        "恶魔之肝 Lv. MAX",
+        "悪魔の肝臓 Lv. MAX"
+      ],
+      "category": "derived_passive_card",
+      "sin_affinity": "Gluttony",
+      "is_enabled": true,
+      "can_select": false,
+      "auto_remove": true,
+      "requires_target_glass": false,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": false,
+      "required_alcohol": 0,
+      "rank_required_alcohol": [],
+      "granted_by_drink": "DA_Drink_0110",
+      "names": {
+        "zh-Hans": "恶魔之肝 Lv. MAX",
+        "en": "Demon's Liver Lv. MAX",
+        "ja": "悪魔の肝臓 Lv. MAX"
+      },
+      "descriptions": {
+        "zh-Hans": "使饮酒时的醉酒度上升量 -4。\n※2回合后消失。",
+        "en": "When you drink a glass, your intoxication gain is reduced by 4.\nThis card disappears after two turns.",
+        "ja": "グラスを飲んだときの酔い度上昇値を -4する\n※2ターンで消滅する"
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Demonliver.png"
+    },
+    "DA_SkillItemV2_0201": {
+      "runtime_asset_id": "DA_SkillItemV2_0201",
+      "skill_item_id": 201,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Baddrunk",
+        "Bad Buzz Lv. 1",
+        "烂醉 Lv. 1",
+        "悪酔い Lv. 1"
+      ],
+      "category": "status_penalty_card",
+      "sin_affinity": null,
+      "is_enabled": true,
+      "can_select": false,
+      "auto_remove": true,
+      "requires_target_glass": false,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": false,
+      "required_alcohol": 0,
+      "rank_required_alcohol": [],
+      "granted_by_drink": null,
+      "names": {
+        "zh-Hans": "烂醉 Lv. 1",
+        "en": "Bad Buzz Lv. 1",
+        "ja": "悪酔い Lv. 1"
+      },
+      "descriptions": {
+        "zh-Hans": "使饮酒时的醉酒度上升量 +1。\n※2回合后消失。",
+        "en": "When you drink a glass, your intoxication gain is increased by 1.\nThis card disappears after two turns.",
+        "ja": "グラスを飲んだときの酔い度上昇値を +1する\n※2ターンで消滅する"
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Baddrunk.png"
+    },
+    "DA_SkillItemV2_0202": {
+      "runtime_asset_id": "DA_SkillItemV2_0202",
+      "skill_item_id": 202,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Baddrunk",
+        "Bad Buzz Lv. 2",
+        "烂醉 Lv. 2",
+        "悪酔い Lv. 2"
+      ],
+      "category": "status_penalty_card",
+      "sin_affinity": null,
+      "is_enabled": true,
+      "can_select": false,
+      "auto_remove": true,
+      "requires_target_glass": false,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": false,
+      "required_alcohol": 0,
+      "rank_required_alcohol": [],
+      "granted_by_drink": null,
+      "names": {
+        "zh-Hans": "烂醉 Lv. 2",
+        "en": "Bad Buzz Lv. 2",
+        "ja": "悪酔い Lv. 2"
+      },
+      "descriptions": {
+        "zh-Hans": "使饮酒时的醉酒度上升量 +2。\n※2回合后消失。",
+        "en": "When you drink a glass, your intoxication gain is increased by 2.\nThis card disappears after two turns.",
+        "ja": "グラスを飲んだときの酔い度上昇値を +2する\n※2ターンで消滅する"
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Baddrunk.png"
+    },
+    "DA_SkillItemV2_0203": {
+      "runtime_asset_id": "DA_SkillItemV2_0203",
+      "skill_item_id": 203,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Baddrunk",
+        "Bad Buzz Lv. 3",
+        "烂醉 Lv. 3",
+        "悪酔い Lv. 3"
+      ],
+      "category": "status_penalty_card",
+      "sin_affinity": null,
+      "is_enabled": true,
+      "can_select": false,
+      "auto_remove": true,
+      "requires_target_glass": false,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": false,
+      "required_alcohol": 0,
+      "rank_required_alcohol": [],
+      "granted_by_drink": null,
+      "names": {
+        "zh-Hans": "烂醉 Lv. 3",
+        "en": "Bad Buzz Lv. 3",
+        "ja": "悪酔い Lv. 3"
+      },
+      "descriptions": {
+        "zh-Hans": "使饮酒时的醉酒度上升量 +3。\n※2回合后消失。",
+        "en": "When you drink a glass, your intoxication gain is increased by 3.\nThis card disappears after two turns.",
+        "ja": "グラスを飲んだときの酔い度上昇値を +3する\n※2ターンで消滅する"
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Baddrunk.png"
+    },
+    "DA_SkillItemV2_0204": {
+      "runtime_asset_id": "DA_SkillItemV2_0204",
+      "skill_item_id": 204,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_SkillItemV2_Baddrunk",
+        "Bad Buzz Lv. MAX",
+        "烂醉 Lv. MAX",
+        "悪酔い Lv. MAX"
+      ],
+      "category": "status_penalty_card",
+      "sin_affinity": null,
+      "is_enabled": true,
+      "can_select": false,
+      "auto_remove": true,
+      "requires_target_glass": false,
+      "requires_unopened_glass": false,
+      "starts_glass_selection_immediately": false,
+      "required_alcohol": 0,
+      "rank_required_alcohol": [],
+      "granted_by_drink": null,
+      "names": {
+        "zh-Hans": "烂醉 Lv. MAX",
+        "en": "Bad Buzz Lv. MAX",
+        "ja": "悪酔い Lv. MAX"
+      },
+      "descriptions": {
+        "zh-Hans": "使饮酒时的醉酒度上升量 +4。\n※2回合后消失。",
+        "en": "When you drink a glass, your intoxication gain is increased by 4.\nThis card disappears after two turns.",
+        "ja": "グラスを飲んだときの酔い度上昇値を +4する\n※2ターンで消滅する"
+      },
+      "artbook_ref": "Illust/Item/Item_Card_Baddrunk.png"
+    },
+    "DA_SkillItem_0006": {
+      "runtime_asset_id": "DA_SkillItem_0006",
+      "skill_item_id": 6,
+      "runtime_verified": true,
+      "aliases": [
+        "銀の鍵"
+      ],
+      "category": "legacy_disabled_key_item",
+      "is_enabled": false,
+      "can_select": true,
+      "auto_remove": false,
+      "requires_target_glass": false,
+      "required_alcohol": 0,
+      "names": {
+        "zh-Hans": "銀の鍵",
+        "en": "銀の鍵",
+        "ja": "銀の鍵"
+      },
+      "descriptions": {
+        "zh-Hans": "已禁用的旧版钥匙道具卡牌资产（is_enabled=false）。",
+        "en": "Disabled legacy key item card asset (is_enabled=false).",
+        "ja": "無効化された旧鍵アイテム資産。"
+      }
+    },
+    "DA_SkillItem_0007": {
+      "runtime_asset_id": "DA_SkillItem_0007",
+      "skill_item_id": 7,
+      "runtime_verified": true,
+      "aliases": [
+        "金の鍵"
+      ],
+      "category": "legacy_disabled_key_item",
+      "is_enabled": false,
+      "can_select": true,
+      "auto_remove": false,
+      "requires_target_glass": false,
+      "required_alcohol": 0,
+      "names": {
+        "zh-Hans": "金の鍵",
+        "en": "金の鍵",
+        "ja": "金の鍵"
+      },
+      "descriptions": {
+        "zh-Hans": "已禁用的旧版钥匙道具卡牌资产（is_enabled=false）。",
+        "en": "Disabled legacy key item card asset (is_enabled=false).",
+        "ja": "無効化された旧鍵アイテム資産。"
+      }
+    },
+    "DA_SkillItem_0008": {
+      "runtime_asset_id": "DA_SkillItem_0008",
+      "skill_item_id": 8,
+      "runtime_verified": true,
+      "aliases": [
+        "ファムの鍵"
+      ],
+      "category": "legacy_disabled_key_item",
+      "is_enabled": false,
+      "can_select": true,
+      "auto_remove": false,
+      "requires_target_glass": false,
+      "required_alcohol": 0,
+      "names": {
+        "zh-Hans": "ファムの鍵",
+        "en": "ファムの鍵",
+        "ja": "ファムの鍵"
+      },
+      "descriptions": {
+        "zh-Hans": "已禁用的旧版钥匙道具卡牌资产（is_enabled=false）。",
+        "en": "Disabled legacy key item card asset (is_enabled=false).",
+        "ja": "無効化された旧鍵アイテム資産。"
+      }
+    }
+  },
+  "femme_rules": {
+    "DA_FamSkillItem_0001": {
+      "runtime_asset_id": "DA_FamSkillItem_0001",
+      "skill_item_id": 1,
+      "runtime_verified": true,
+      "aliases": [
+        "Double",
+        "双倍",
+        "ダブル",
+        "DA_FamSkillItem_DoubleShot"
+      ],
+      "is_enabled": true,
+      "cut_in_category": 2,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "双倍",
+        "en": "Double",
+        "ja": "ダブル"
+      },
+      "descriptions": {
+        "zh-Hans": "获得的硬币、消耗的硬币以及酒的度数全部变为2倍。\n朝触发梵诡的进度也会变为2倍。",
+        "en": "Coins earned and spent are doubled. The ABV of every drink is doubled.\nProgress toward triggering Femme's Deception is also doubled.",
+        "ja": "得られるコインと消費するコイン、お酒の度数がすべて2倍になる\nファムトリック発動までのポイントも２倍進む"
+      }
+    },
+    "DA_FamSkillItem_0002": {
+      "runtime_asset_id": "DA_FamSkillItem_0002",
+      "skill_item_id": 2,
+      "runtime_verified": true,
+      "aliases": [
+        "Triple",
+        "三倍",
+        "トリプル"
+      ],
+      "is_enabled": true,
+      "cut_in_category": 2,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "三倍",
+        "en": "Triple",
+        "ja": "トリプル"
+      },
+      "descriptions": {
+        "zh-Hans": "获得的硬币、消耗的硬币以及酒的度数全部变为3倍。\n下一回合将触发梵诡。",
+        "en": "Coins earned and spent are tripled. The ABV of every drink is tripled.\nFemme's Deception will trigger next turn.",
+        "ja": "得られるコインと消費するコイン、お酒の度数がすべて3倍になる\n次のターンにファムトリックが発動する"
+      }
+    },
+    "DA_FamSkillItem_0003": {
+      "runtime_asset_id": "DA_FamSkillItem_0003",
+      "skill_item_id": 3,
+      "runtime_verified": true,
+      "aliases": [
+        "Water Chaser",
+        "酒后水",
+        "チェイサー"
+      ],
+      "is_enabled": true,
+      "cut_in_category": 1,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "酒后水",
+        "en": "Water Chaser",
+        "ja": "チェイサー"
+      },
+      "descriptions": {
+        "zh-Hans": "候选酒瓶中会混入“水”。\n※默认度数为 -3。",
+        "en": "\"Water\" will be added to the bottle options.\nIts default ABV is -3.",
+        "ja": "ボトル候補にお水が混ざる\n※デフォルトの度数 -3"
+      }
+    },
+    "DA_FamSkillItem_0004": {
+      "runtime_asset_id": "DA_FamSkillItem_0004",
+      "skill_item_id": 4,
+      "runtime_verified": true,
+      "aliases": [
+        "Hellspirytus",
+        "地狱生命之水",
+        "ヘルスピリタス"
+      ],
+      "is_enabled": true,
+      "cut_in_category": 1,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "地狱生命之水",
+        "en": "Hellspirytus",
+        "ja": "ヘルスピリタス"
+      },
+      "descriptions": {
+        "zh-Hans": "候选酒瓶中会混入“地狱生命之水”。\n※默认度数为 9。",
+        "en": "\"Hellspirytus\" will be added to the bottle options.\nIts default ABV is 9.",
+        "ja": "ボトル候補にヘルスピリタスが混ざる\n※デフォルトの度数 9"
+      }
+    },
+    "DA_FamSkillItem_0005": {
+      "runtime_asset_id": "DA_FamSkillItem_0005",
+      "skill_item_id": 5,
+      "runtime_verified": true,
+      "aliases": [
+        "Inferno Seven",
+        "炼狱七宗罪",
+        "インフェルノセブン"
+      ],
+      "is_enabled": false,
+      "cut_in_category": 0,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 1,
+      "names": {
+        "zh-Hans": "炼狱七宗罪",
+        "en": "Inferno Seven",
+        "ja": "インフェルノセブン"
+      },
+      "descriptions": {
+        "zh-Hans": "特殊酒出现的概率变为2倍。",
+        "en": "House Special drinks are twice as likely to show up.",
+        "ja": "特殊なお酒の出現確率が2倍になる"
+      }
+    },
+    "DA_FamSkillItem_0006": {
+      "runtime_asset_id": "DA_FamSkillItem_0006",
+      "skill_item_id": 6,
+      "runtime_verified": true,
+      "aliases": [
+        "Astaquila",
+        "阿斯塔龙舌兰",
+        "アスタキーラ"
+      ],
+      "is_enabled": true,
+      "cut_in_category": 1,
+      "required_fam_alcohol_percent": 50,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "阿斯塔龙舌兰",
+        "en": "Astaquila",
+        "ja": "アスタキーラ"
+      },
+      "descriptions": {
+        "zh-Hans": "梵的醉酒度减半，候选酒瓶中会混入“阿斯塔龙舌兰”。\n※默认度数为梵减半后的醉酒度。",
+        "en": "Femme's intoxication is halved, and \"Astaquila\" will be added to the bottle options.\nIts default ABV equals Femme's (now halved) intoxication.",
+        "ja": "ファムの酔い度が半減し、\nボトル候補に半減後の酔い度と同じ度数のアスタキーラが混ざる"
+      }
+    },
+    "DA_FamSkillItem_0007": {
+      "runtime_asset_id": "DA_FamSkillItem_0007",
+      "skill_item_id": 7,
+      "runtime_verified": true,
+      "aliases": [
+        "Chaos Trick",
+        "混沌诡计",
+        "カオストリック"
+      ],
+      "is_enabled": true,
+      "cut_in_category": 3,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 2,
+      "names": {
+        "zh-Hans": "混沌诡计",
+        "en": "Chaos Trick",
+        "ja": "カオストリック"
+      },
+      "descriptions": {
+        "zh-Hans": "将手牌中的所有酒诡卡变为随机酒诡卡。\n※“恶魔之肝”与“烂醉”除外。",
+        "en": "Every Drunken Deception card in your hand turns into a random one.\n(\"Demon's Liver\" and \"Bad Buzz\" are excluded.)",
+        "ja": "手札の酩酊トリックカードがすべてランダムなものに変化する\n※悪魔の肝臓と悪酔いは除く"
+      }
+    },
+    "DA_FamSkillItem_0008": {
+      "runtime_asset_id": "DA_FamSkillItem_0008",
+      "skill_item_id": 8,
+      "runtime_verified": true,
+      "aliases": [
+        "Sudden Death",
+        "殊死一搏",
+        "サドンデス"
+      ],
+      "is_enabled": true,
+      "cut_in_category": 1,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "殊死一搏",
+        "en": "Sudden Death",
+        "ja": "サドンデス"
+      },
+      "descriptions": {
+        "zh-Hans": "令候选酒瓶中只剩度数5及以上的酒。",
+        "en": "Bottle options will be limited to those with ABV 5 or higher.",
+        "ja": "ボトル候補が度数5以上のお酒だけになる"
+      }
+    },
+    "DA_FamSkillItem_0009": {
+      "runtime_asset_id": "DA_FamSkillItem_0009",
+      "skill_item_id": 9,
+      "runtime_verified": true,
+      "aliases": [
+        "Brain Fog",
+        "脑雾",
+        "ブレインフォグ"
+      ],
+      "is_enabled": true,
+      "cut_in_category": 3,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "脑雾",
+        "en": "Brain Fog",
+        "ja": "ブレインフォグ"
+      },
+      "descriptions": {
+        "zh-Hans": "使用酒证卡所需醉酒度+20",
+        "en": "The intoxication requirement for Drunken Deception cards increases by 20.",
+        "ja": "酩酊トリックカードの必要酔い度が+20される"
+      }
+    },
+    "DA_FamSkillItem_0010": {
+      "runtime_asset_id": "DA_FamSkillItem_0010",
+      "skill_item_id": 10,
+      "runtime_verified": true,
+      "aliases": [],
+      "is_enabled": false,
+      "cut_in_category": 0,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "<MISSING STRING TABLE ENTRY>",
+        "en": "",
+        "ja": ""
+      },
+      "descriptions": {
+        "zh-Hans": "",
+        "en": "",
+        "ja": ""
+      }
+    },
+    "DA_FamSkillItem_0011": {
+      "runtime_asset_id": "DA_FamSkillItem_0011",
+      "skill_item_id": 11,
+      "runtime_verified": true,
+      "aliases": [
+        "Armageddon",
+        "末日决战",
+        "ハルマゲドン"
+      ],
+      "is_enabled": true,
+      "cut_in_category": 1,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "末日决战",
+        "en": "Armageddon",
+        "ja": "ハルマゲドン"
+      },
+      "descriptions": {
+        "zh-Hans": "令候选酒瓶中只剩“水”和“地狱生命之水”。\n※默认度数为 -3 和 9。",
+        "en": "Bottle options will be limited to just \"Water\" and \"Hellspirytus.\"\nTheir default ABVs are -3 and 9.",
+        "ja": "ボトル候補がお水とヘルスピリタスだけになる\n※デフォルトの度数 -3 と 9"
+      }
+    },
+    "DA_FamSkillItem_0012": {
+      "runtime_asset_id": "DA_FamSkillItem_0012",
+      "skill_item_id": 12,
+      "runtime_verified": true,
+      "aliases": [
+        "Limit",
+        "限制",
+        "制限"
+      ],
+      "is_enabled": true,
+      "cut_in_category": 3,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "限制",
+        "en": "Limit",
+        "ja": "制限"
+      },
+      "descriptions": {
+        "zh-Hans": "本回合只可使用1种随机的酒诡卡。",
+        "en": "You will only be able to use one random type of Drunken Deception card this turn.",
+        "ja": "このターンに使えるトリックカードはランダムな一種類になる"
+      }
+    },
+    "DA_FamSkillItem_0013": {
+      "runtime_asset_id": "DA_FamSkillItem_0013",
+      "skill_item_id": 13,
+      "runtime_verified": true,
+      "aliases": [
+        "Demon's Decree",
+        "恶魔谕令",
+        "悪魔のお触れ"
+      ],
+      "is_enabled": true,
+      "cut_in_category": 2,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "恶魔谕令",
+        "en": "Demon's Decree",
+        "ja": "悪魔のお触れ"
+      },
+      "descriptions": {
+        "zh-Hans": "梵的醉酒度会按所饮之酒的度数减少。",
+        "en": "Femme's Intoxication decreases by the ABV number of the drink she consumes.",
+        "ja": "ファムの酔い度は、飲んだグラスの数字分だけマイナスされる"
+      }
+    },
+    "DA_FamSkillItem_0014": {
+      "runtime_asset_id": "DA_FamSkillItem_0014",
+      "skill_item_id": 14,
+      "runtime_verified": true,
+      "aliases": [
+        "Last Call",
+        "终杯宣告",
+        "終杯宣告"
+      ],
+      "is_enabled": true,
+      "cut_in_category": 2,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "终杯宣告",
+        "en": "Last Call",
+        "ja": "終杯宣告"
+      },
+      "descriptions": {
+        "zh-Hans": "法姆只能被超醉（超过醉酒度上限+10）打倒。\n若非超醉，即使超过醉酒度上限，醉酒度也会恢复为醉酒度上限-6。",
+        "en": "Femme can only be defeated by an Overkill (exceeding Max Intoxication by +10).\nIf it's not an Overkill, exceeding Max Intoxication will instead reset her Intoxication to Max Intoxication -6.",
+        "ja": "ファムはオーバーキル（上限値 ＋10 ）でしか倒せない\nオーバーキルでない場合、上限値を超えても上限値 −6 の酔い度に戻る"
+      }
+    },
+    "DA_FamSkillItem_0015": {
+      "runtime_asset_id": "DA_FamSkillItem_0015",
+      "skill_item_id": 15,
+      "runtime_verified": true,
+      "aliases": [
+        "Hangover",
+        "宿醉",
+        "ハングオーバー"
+      ],
+      "is_enabled": true,
+      "cut_in_category": 3,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "宿醉",
+        "en": "Hangover",
+        "ja": "ハングオーバー"
+      },
+      "descriptions": {
+        "zh-Hans": "手牌中的随机卡牌变为“烂醉”。\n※“烂醉”会提高醉酒度上升量。",
+        "en": "A random card in your hand will turn into a \"Bad Buzz.\"\n\"Bad Buzz\" increases intoxication gain.",
+        "ja": "手札のランダムなカードが悪酔いに変化する\n※悪酔いは酔い度上昇値を増やす"
+      }
+    },
+    "DA_FamSkillItem_0016": {
+      "runtime_asset_id": "DA_FamSkillItem_0016",
+      "skill_item_id": 16,
+      "runtime_verified": true,
+      "aliases": [
+        "Blind Shuffle",
+        "障眼洗牌",
+        "ブラインドシャッフル"
+      ],
+      "is_enabled": false,
+      "cut_in_category": 3,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "障眼洗牌",
+        "en": "Blind Shuffle",
+        "ja": "ブラインドシャッフル"
+      },
+      "descriptions": {
+        "zh-Hans": "将所有可使用的酒诡卡变为背面朝上并随机排列。",
+        "en": "Your usable Drunken Deception cards are turned face down and shuffled.",
+        "ja": "使用可能な酩酊トリックカードがランダムな配置で裏向きになる"
+      }
+    },
+    "DA_FamSkillItem_0017": {
+      "runtime_asset_id": "DA_FamSkillItem_0017",
+      "skill_item_id": 17,
+      "runtime_verified": true,
+      "aliases": [
+        "Femme's Blessing",
+        "梵的祝福",
+        "ファムの祝福"
+      ],
+      "is_enabled": true,
+      "cut_in_category": 2,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "梵的祝福",
+        "en": "Femme's Blessing",
+        "ja": "ファムの祝福"
+      },
+      "descriptions": {
+        "zh-Hans": "若不喝度数比梵更高的酒，玩家的醉酒度上限就会降低10点。",
+        "en": "Unless you drink alcohol stronger than Femme's, your Max Intoxication decreases by 10.",
+        "ja": "ファムよりも強いお酒を飲まないとプレイヤーの酔い度上限は −10 される"
+      }
+    },
+    "DA_FamSkillItem_0018": {
+      "runtime_asset_id": "DA_FamSkillItem_0018",
+      "skill_item_id": 18,
+      "runtime_verified": true,
+      "aliases": [
+        "Prohibition",
+        "禁止",
+        "禁止"
+      ],
+      "is_enabled": true,
+      "cut_in_category": 0,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "禁止",
+        "en": "Prohibition",
+        "ja": "禁止"
+      },
+      "descriptions": {
+        "zh-Hans": "仅限本回合内，随机手牌将被禁用。",
+        "en": "For this turn only, random cards in your hand will be unusable.",
+        "ja": "このターンに限り手札がランダムに使用禁止になる"
+      }
+    },
+    "DA_FamSkillItem_0019": {
+      "runtime_asset_id": "DA_FamSkillItem_0019",
+      "skill_item_id": 19,
+      "runtime_verified": true,
+      "aliases": [
+        "Trick Tax",
+        "诡计税",
+        "トリック税"
+      ],
+      "is_enabled": true,
+      "cut_in_category": 2,
+      "required_fam_alcohol_percent": 0,
+      "required_unlocked_special_drink_count": 0,
+      "names": {
+        "zh-Hans": "诡计税",
+        "en": "Trick Tax",
+        "ja": "トリック税"
+      },
+      "descriptions": {
+        "zh-Hans": "使用酒诡卡将需要消耗硬币。",
+        "en": "Drunken Deception cards will require coins to use.",
+        "ja": "酩酊トリックカードの使用にコインが必要になる"
+      }
+    }
+  },
+  "drinks": {
+    "DA_Drink_0010": {
+      "runtime_asset_id": "DA_Drink_0010",
+      "drink_id": 10,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_Drink_Hellmouth",
+        "Hellmouth",
+        "地狱味美思",
+        "ヘルモット"
+      ],
+      "category": "base",
+      "sin_affinity": null,
+      "is_enabled": true,
+      "is_special": false,
+      "draw_only_by_transform": false,
+      "alcohol_follows_bartender": false,
+      "abv_default": 1,
+      "tp": 1,
+      "names": {
+        "zh-Hans": "地狱味美思",
+        "en": "Hellmouth",
+        "ja": "ヘルモット"
+      },
+      "descriptions": {
+        "zh-Hans": "【基础酒】默认酒精度 1，干杯 TP 1。",
+        "en": "[Base Drink] Default ABV 1, Cheer TP 1.",
+        "ja": "デフォルト度数 1、TP 1。"
+      },
+      "granted_trick_card": null,
+      "artbook_ref": "Illust/Item/Item_Bottle_Hellmouth.png"
+    },
+    "DA_Drink_0020": {
+      "runtime_asset_id": "DA_Drink_0020",
+      "drink_id": 20,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_Drink_Hellquila",
+        "Hellquila",
+        "地狱龙舌兰",
+        "ヘルテキーラ"
+      ],
+      "category": "base",
+      "sin_affinity": null,
+      "is_enabled": true,
+      "is_special": false,
+      "draw_only_by_transform": false,
+      "alcohol_follows_bartender": false,
+      "abv_default": 5,
+      "tp": 1,
+      "names": {
+        "zh-Hans": "地狱龙舌兰",
+        "en": "Hellquila",
+        "ja": "ヘルテキーラ"
+      },
+      "descriptions": {
+        "zh-Hans": "【基础酒】默认酒精度 5，干杯 TP 1。",
+        "en": "[Base Drink] Default ABV 5, Cheer TP 1.",
+        "ja": "デフォルト度数 5、TP 1。"
+      },
+      "granted_trick_card": null,
+      "artbook_ref": "Illust/Item/Item_Bottle_Hellquila.png"
+    },
+    "DA_Drink_0030": {
+      "runtime_asset_id": "DA_Drink_0030",
+      "drink_id": 30,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_Drink_Water",
+        "Water",
+        "水",
+        "お水"
+      ],
+      "category": "base",
+      "sin_affinity": null,
+      "is_enabled": true,
+      "is_special": false,
+      "draw_only_by_transform": true,
+      "alcohol_follows_bartender": false,
+      "abv_default": -3,
+      "tp": 1,
+      "names": {
+        "zh-Hans": "水",
+        "en": "Water",
+        "ja": "お水"
+      },
+      "descriptions": {
+        "zh-Hans": "醒酒纯水，默认酒精度为 -3（降低当前醉酒度 3 点）；仅通过「酒后水」「末日决战」或「天堂地狱」转化出现。",
+        "en": "Sobering water with default ABV -3 (reduces intoxication by 3); appears via Water Chaser, Armageddon, or Heaven or Hell.",
+        "ja": "デフォルト度数 -3 のお水。チェイサー、ハルマゲドン、または天国地獄で出現する。"
+      },
+      "granted_trick_card": null,
+      "artbook_ref": "Illust/Item/Item_Bottle_Water.png"
+    },
+    "DA_Drink_0040": {
+      "runtime_asset_id": "DA_Drink_0040",
+      "drink_id": 40,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_Drink_Hellspirytus",
+        "Hellspirytus",
+        "地狱生命之水",
+        "ヘルスピリタス"
+      ],
+      "category": "base",
+      "sin_affinity": null,
+      "is_enabled": true,
+      "is_special": false,
+      "draw_only_by_transform": true,
+      "alcohol_follows_bartender": false,
+      "abv_default": 9,
+      "tp": 2,
+      "names": {
+        "zh-Hans": "地狱生命之水",
+        "en": "Hellspirytus",
+        "ja": "ヘルスピリタス"
+      },
+      "descriptions": {
+        "zh-Hans": "极高致命烈酒，默认酒精度为 9；通过「地狱生命之水」「末日决战」或「天堂地狱」转化出现。",
+        "en": "Lethal ultra-high-proof spirit with default ABV 9; appears via Hellspirytus rule, Armageddon, or Heaven or Hell.",
+        "ja": "デフォルト度数 9 の超強酒。ヘルスピリタス、ハルマゲドン、または天国地獄で出現する。"
+      },
+      "granted_trick_card": null,
+      "artbook_ref": "Illust/Item/Item_Bottle_Hellspiritus.png"
+    },
+    "DA_Drink_0050": {
+      "runtime_asset_id": "DA_Drink_0050",
+      "drink_id": 50,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_Drink_Lucifabsinthe",
+        "Lucifabsinthe",
+        "路西法苦艾酒",
+        "ルシファブサン"
+      ],
+      "category": "house_special",
+      "sin_affinity": "Pride",
+      "is_enabled": true,
+      "is_special": true,
+      "draw_only_by_transform": false,
+      "alcohol_follows_bartender": false,
+      "abv_default": 1,
+      "tp": 2,
+      "names": {
+        "zh-Hans": "路西法苦艾酒",
+        "en": "Lucifabsinthe",
+        "ja": "ルシファブサン"
+      },
+      "descriptions": {
+        "zh-Hans": "【Pride 特调】默认酒精度 1，干杯 TP 2。",
+        "en": "[Pride House Special] Default ABV 1, Cheer TP 2.",
+        "ja": "デフォルト度数 1、TP 2。"
+      },
+      "granted_trick_card": "DA_SkillItemV2_0008",
+      "artbook_ref": "Illust/Item/Item_Bottle_Lucifabsinthe.png"
+    },
+    "DA_Drink_0060": {
+      "runtime_asset_id": "DA_Drink_0060",
+      "drink_id": 60,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_Drink_Belphemead",
+        "Belphemead",
+        "贝尔芬格蜂蜜酒",
+        "ベルフェミード"
+      ],
+      "category": "house_special",
+      "sin_affinity": "Sloth",
+      "is_enabled": true,
+      "is_special": true,
+      "draw_only_by_transform": false,
+      "alcohol_follows_bartender": false,
+      "abv_default": 1,
+      "tp": 2,
+      "names": {
+        "zh-Hans": "贝尔芬格蜂蜜酒",
+        "en": "Belphemead",
+        "ja": "ベルフェミード"
+      },
+      "descriptions": {
+        "zh-Hans": "【Sloth 特调】默认酒精度 1，干杯 TP 2。",
+        "en": "[Sloth House Special] Default ABV 1, Cheer TP 2.",
+        "ja": "デフォルト度数 1、TP 2。"
+      },
+      "granted_trick_card": "DA_SkillItemV2_0005",
+      "artbook_ref": "Illust/Item/Item_Bottle_Belphemead.png"
+    },
+    "DA_Drink_0070": {
+      "runtime_asset_id": "DA_Drink_0070",
+      "drink_id": 70,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_Drink_Asmoretto",
+        "Asmoretto",
+        "阿斯莫德杏仁酒",
+        "アスモレット"
+      ],
+      "category": "house_special",
+      "sin_affinity": "Lust",
+      "is_enabled": true,
+      "is_special": true,
+      "draw_only_by_transform": false,
+      "alcohol_follows_bartender": false,
+      "abv_default": 1,
+      "tp": 3,
+      "names": {
+        "zh-Hans": "阿斯莫德杏仁酒",
+        "en": "Asmoretto",
+        "ja": "アスモレット"
+      },
+      "descriptions": {
+        "zh-Hans": "【Lust 特调】默认酒精度 1，干杯 TP 3。",
+        "en": "[Lust House Special] Default ABV 1, Cheer TP 3.",
+        "ja": "デフォルト度数 1、TP 3。"
+      },
+      "granted_trick_card": "DA_SkillItemV2_0009",
+      "artbook_ref": "Illust/Item/Item_Bottle_Asmoretto.png"
+    },
+    "DA_Drink_0080": {
+      "runtime_asset_id": "DA_Drink_0080",
+      "drink_id": 80,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_Drink_Satavodka",
+        "Satavodka",
+        "撒旦伏特加",
+        "サタウォッカ"
+      ],
+      "category": "house_special",
+      "sin_affinity": "Wrath",
+      "is_enabled": true,
+      "is_special": true,
+      "draw_only_by_transform": false,
+      "alcohol_follows_bartender": false,
+      "abv_default": 5,
+      "tp": 0,
+      "names": {
+        "zh-Hans": "撒旦伏特加",
+        "en": "Satavodka",
+        "ja": "サタウォッカ"
+      },
+      "descriptions": {
+        "zh-Hans": "【Wrath 特调】默认酒精度 5，干杯 TP 0。",
+        "en": "[Wrath House Special] Default ABV 5, Cheer TP 0.",
+        "ja": "デフォルト度数 5、TP 0。"
+      },
+      "granted_trick_card": "DA_SkillItemV2_0006",
+      "artbook_ref": "Illust/Item/Item_Bottle_Satavodka.png"
+    },
+    "DA_Drink_0090": {
+      "runtime_asset_id": "DA_Drink_0090",
+      "drink_id": 90,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_Drink_Mamontreau",
+        "Mammotreau",
+        "玛门君度",
+        "マモントロー"
+      ],
+      "category": "house_special",
+      "sin_affinity": "Greed",
+      "is_enabled": true,
+      "is_special": true,
+      "draw_only_by_transform": false,
+      "alcohol_follows_bartender": false,
+      "abv_default": 5,
+      "tp": 2,
+      "names": {
+        "zh-Hans": "玛门君度",
+        "en": "Mammotreau",
+        "ja": "マモントロー"
+      },
+      "descriptions": {
+        "zh-Hans": "【Greed 特调】默认酒精度 5，干杯 TP 2。",
+        "en": "[Greed House Special] Default ABV 5, Cheer TP 2.",
+        "ja": "デフォルト度数 5、TP 2。"
+      },
+      "granted_trick_card": "DA_SkillItemV2_0004",
+      "artbook_ref": "Illust/Item/Item_Bottle_Mamontreau.png"
+    },
+    "DA_Drink_0100": {
+      "runtime_asset_id": "DA_Drink_0100",
+      "drink_id": 100,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_Drink_Leviavit",
+        "Leviavit",
+        "利维坦阿夸维特",
+        "レヴィアヴィット"
+      ],
+      "category": "house_special",
+      "sin_affinity": "Envy",
+      "is_enabled": true,
+      "is_special": true,
+      "draw_only_by_transform": false,
+      "alcohol_follows_bartender": false,
+      "abv_default": 5,
+      "tp": 3,
+      "names": {
+        "zh-Hans": "利维坦阿夸维特",
+        "en": "Leviavit",
+        "ja": "レヴィアヴィット"
+      },
+      "descriptions": {
+        "zh-Hans": "【Envy 特调】默认酒精度 5，干杯 TP 3。",
+        "en": "[Envy House Special] Default ABV 5, Cheer TP 3.",
+        "ja": "デフォルト度数 5、TP 3。"
+      },
+      "granted_trick_card": "DA_SkillItemV2_0010",
+      "artbook_ref": "Illust/Item/Item_Bottle_Leviavit.png"
+    },
+    "DA_Drink_0110": {
+      "runtime_asset_id": "DA_Drink_0110",
+      "drink_id": 110,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_Drink_Beelzebourbon",
+        "Beelzebourbon",
+        "别西卜波本",
+        "ベルゼバボン"
+      ],
+      "category": "house_special",
+      "sin_affinity": "Gluttony",
+      "is_enabled": true,
+      "is_special": true,
+      "draw_only_by_transform": false,
+      "alcohol_follows_bartender": false,
+      "abv_default": 5,
+      "tp": 3,
+      "names": {
+        "zh-Hans": "别西卜波本",
+        "en": "Beelzebourbon",
+        "ja": "ベルゼバボン"
+      },
+      "descriptions": {
+        "zh-Hans": "【Gluttony 特调】默认酒精度 5，干杯 TP 3。",
+        "en": "[Gluttony House Special] Default ABV 5, Cheer TP 3.",
+        "ja": "デフォルト度数 5、TP 3。"
+      },
+      "granted_trick_card": "DA_SkillItemV2_0007",
+      "artbook_ref": "Illust/Item/Item_Bottle_Beelzebourbon.png"
+    },
+    "DA_Drink_0120": {
+      "runtime_asset_id": "DA_Drink_0120",
+      "drink_id": 120,
+      "runtime_verified": true,
+      "aliases": [
+        "DA_Drink_Astarquila",
+        "Astaquila",
+        "阿斯塔龙舌兰",
+        "アスタキーラ"
+      ],
+      "category": "house_special",
+      "sin_affinity": null,
+      "is_enabled": true,
+      "is_special": true,
+      "draw_only_by_transform": true,
+      "alcohol_follows_bartender": true,
+      "abv_default": 1,
+      "tp": 3,
+      "names": {
+        "zh-Hans": "阿斯塔龙舌兰",
+        "en": "Astaquila",
+        "ja": "アスタキーラ"
+      },
+      "descriptions": {
+        "zh-Hans": "由梵诡「阿斯塔龙舌兰」混入酒池的特殊酒，默认度数等于梵减半后的当前醉酒度（alcohol_follows_bartender=true）。",
+        "en": "Special drink added by Femme's 'Astaquila' rule; its ABV dynamically equals Femme's halved intoxication (alcohol_follows_bartender=true).",
+        "ja": "ファムトリック「アスタキーラ」で混ざる特殊酒。ファムの半減後の酔い度と同じ度数になる。"
+      },
+      "granted_trick_card": null,
+      "artbook_ref": "Illust/Item/Item_Bottle_Astarquila.png"
+    }
+  },
+  "souls": {
+    "DA_Soul_Common_Blessed01": {
+      "runtime_asset_id": "DA_Soul_Common_Blessed01",
+      "soul_id": "SOULS_COMMON_BLESSED01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_COMMON_BLESSED01",
+        "Blessed Soul",
+        "受祝福之魂",
+        "祝福された魂"
+      ],
+      "category_id": 1,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 1,
+      "names": {
+        "zh-Hans": "受祝福之魂",
+        "en": "Blessed Soul",
+        "ja": "祝福された魂"
+      },
+      "descriptions": {
+        "zh-Hans": "仅限下一轮，“初始手牌” +1。\n此外，酒诡卡的“醉酒度要求”-3。",
+        "en": "For the next round only, your starting hand size will be increased by 1.\nAlso, the Drunken Deception cards' required intoxication will be decreased by 3.",
+        "ja": "次のラウンドに限り『初期手札』が＋1される。\nまた、酩酊トリックカードの必要酔い度が -3 される。"
+      },
+      "confession_quote_zh": "若是想要祝福之力，\n请将您对所犯罪孽的忏悔向我告解。"
+    },
+    "DA_Soul_Common_Drunkard01": {
+      "runtime_asset_id": "DA_Soul_Common_Drunkard01",
+      "soul_id": "SOULS_COMMON_DRUNKARD01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_COMMON_DRUNKARD01",
+        "Drunkard's Soul",
+        "醉鬼之魂",
+        "酔いどれの魂"
+      ],
+      "category_id": 1,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 1,
+      "names": {
+        "zh-Hans": "醉鬼之魂",
+        "en": "Drunkard's Soul",
+        "ja": "酔いどれの魂"
+      },
+      "descriptions": {
+        "zh-Hans": "仅限下一轮，“醉酒度上限” +6。",
+        "en": "For the next round only, your max intoxication will be increased by 6.",
+        "ja": "次のラウンドに限り『酔い度上限』が＋6される。"
+      },
+      "confession_quote_zh": "……若想要……力量，\n就承认沉溺于酒的罪孽，向我告解吧……"
+    },
+    "DA_Soul_Common_Envy05": {
+      "runtime_asset_id": "DA_Soul_Common_Envy05",
+      "soul_id": "SOULS_COMMON_ENVY05",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_COMMON_ENVY05",
+        "Envious Soul Ⅴ",
+        "嫉妒之魂Ⅴ",
+        "嫉妬の魂Ⅴ"
+      ],
+      "category_id": 1,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 1,
+      "names": {
+        "zh-Hans": "嫉妒之魂Ⅴ",
+        "en": "Envious Soul Ⅴ",
+        "ja": "嫉妬の魂Ⅴ"
+      },
+      "descriptions": {
+        "zh-Hans": "下一轮中，地狱之酒“利维坦阿夸维特”的出现概率提升。",
+        "en": "During the next round, Hell's liquor \"Leviavit\" will be more likely to show up.",
+        "ja": "次のラウンドは、地獄のお酒『レヴィアヴィット』の出現確率がアップする。"
+      },
+      "confession_quote_zh": "若是渴求我的力量，\n就把铭刻于灵魂深处的“嫉妒之罪”向我告解，好吗？"
+    },
+    "DA_Soul_Common_Gluttony05": {
+      "runtime_asset_id": "DA_Soul_Common_Gluttony05",
+      "soul_id": "SOULS_COMMON_GLUTTONY05",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_COMMON_GLUTTONY05",
+        "Gluttonous Soul Ⅴ",
+        "暴食之魂Ⅴ",
+        "暴食の魂Ⅴ"
+      ],
+      "category_id": 1,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 1,
+      "names": {
+        "zh-Hans": "暴食之魂Ⅴ",
+        "en": "Gluttonous Soul Ⅴ",
+        "ja": "暴食の魂Ⅴ"
+      },
+      "descriptions": {
+        "zh-Hans": "下一轮中，地狱之酒“别西卜波本”的出现概率提升。",
+        "en": "During the next round, Hell's liquor \"Beelzebourbon\" will be more likely to show up.",
+        "ja": "次のラウンドは、地獄のお酒『ベルゼバボン』の出現確率がアップする。"
+      },
+      "confession_quote_zh": "若想要俺的力量，\n就把铭刻于灵魂深处的“暴食之罪”向我告解了吧。"
+    },
+    "DA_Soul_Common_Greed05": {
+      "runtime_asset_id": "DA_Soul_Common_Greed05",
+      "soul_id": "SOULS_COMMON_GREED05",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_COMMON_GREED05",
+        "Greedy Soul Ⅴ",
+        "贪婪之魂Ⅴ",
+        "強欲の魂Ⅴ"
+      ],
+      "category_id": 1,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 1,
+      "names": {
+        "zh-Hans": "贪婪之魂Ⅴ",
+        "en": "Greedy Soul Ⅴ",
+        "ja": "強欲の魂Ⅴ"
+      },
+      "descriptions": {
+        "zh-Hans": "下一轮中，地狱之酒“玛门君度”的出现概率提升。",
+        "en": "During the next round, Hell's liquor \"Mammotreau\" will be more likely to show up.",
+        "ja": "次のラウンドは、地獄のお酒『マモントロー』の出現確率がアップする。"
+      },
+      "confession_quote_zh": "若欲求本座之力，\n便将铭刻于灵魂深处的“贪婪之罪”告解便是。"
+    },
+    "DA_Soul_Common_Lust05": {
+      "runtime_asset_id": "DA_Soul_Common_Lust05",
+      "soul_id": "SOULS_COMMON_LUST05",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_COMMON_LUST05",
+        "Lustful Soul Ⅴ",
+        "色欲之魂Ⅴ",
+        "色欲の魂Ⅴ"
+      ],
+      "category_id": 1,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 1,
+      "names": {
+        "zh-Hans": "色欲之魂Ⅴ",
+        "en": "Lustful Soul Ⅴ",
+        "ja": "色欲の魂Ⅴ"
+      },
+      "descriptions": {
+        "zh-Hans": "下一轮中，地狱之酒“阿斯莫德杏仁酒”的出现概率提升。",
+        "en": "During the next round, Hell's liquor \"Asmoretto\" will be more likely to show up.",
+        "ja": "次のラウンドは、地獄のお酒『アスモレット』の出現確率がアップする。"
+      },
+      "confession_quote_zh": "若是渴求我的力量，\n就将铭刻于灵魂深处的“色欲之罪”向我告解吧。"
+    },
+    "DA_Soul_Common_Miser01": {
+      "runtime_asset_id": "DA_Soul_Common_Miser01",
+      "soul_id": "SOULS_COMMON_MISER01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_COMMON_MISER01",
+        "Miser's Soul",
+        "守财奴之魂",
+        "守銭奴の魂"
+      ],
+      "category_id": 1,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 1,
+      "names": {
+        "zh-Hans": "守财奴之魂",
+        "en": "Miser's Soul",
+        "ja": "守銭奴の魂"
+      },
+      "descriptions": {
+        "zh-Hans": "仅限下一轮，“硬币”的获得量变为2倍。",
+        "en": "For the next round only, coins gained will be doubled.",
+        "ja": "次のラウンドに限り『コイン』の獲得量が2倍になる。"
+      },
+      "confession_quote_zh": "若想要老夫的力量，\n就承认对金钱的执念，向老夫告解吧。"
+    },
+    "DA_Soul_Common_Pride05": {
+      "runtime_asset_id": "DA_Soul_Common_Pride05",
+      "soul_id": "SOULS_COMMON_PRIDE05",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_COMMON_PRIDE05",
+        "Prideful Soul Ⅴ",
+        "傲慢之魂Ⅴ",
+        "傲慢の魂Ⅴ"
+      ],
+      "category_id": 1,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 1,
+      "names": {
+        "zh-Hans": "傲慢之魂Ⅴ",
+        "en": "Prideful Soul Ⅴ",
+        "ja": "傲慢の魂Ⅴ"
+      },
+      "descriptions": {
+        "zh-Hans": "下一轮中，地狱之酒“路西法苦艾酒”的出现概率提升。",
+        "en": "During the next round, Hell's liquor \"Lucifabsinthe\" will be more likely to show up.",
+        "ja": "次のラウンドは、地獄のお酒『ルシファブサン』の出現確率がアップする。"
+      },
+      "confession_quote_zh": "若是渴求吾之力量，\n便将铭刻于灵魂深处的“傲慢之罪”向吾告解吧。"
+    },
+    "DA_Soul_Common_Rejection01": {
+      "runtime_asset_id": "DA_Soul_Common_Rejection01",
+      "soul_id": "SOULS_COMMON_REJECTION01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_COMMON_REJECTION01",
+        "Intolerant Soul",
+        "拒绝之魂",
+        "拒絶する魂"
+      ],
+      "category_id": 1,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 1,
+      "names": {
+        "zh-Hans": "拒绝之魂",
+        "en": "Intolerant Soul",
+        "ja": "拒絶する魂"
+      },
+      "descriptions": {
+        "zh-Hans": "仅限下一轮，每回合可免费额外使用1次“更改”。",
+        "en": "For the next round only, you can use \"Change\" one additional time per turn at no cost.",
+        "ja": "次のラウンドに限り、毎ターン『チェンジ』をノーコストで＋1回行えるようになる。"
+      },
+      "confession_quote_zh": "若渴求吾辈之力量，\n便承认不宽容之罪，如实告解吧。"
+    },
+    "DA_Soul_Common_Sloth05": {
+      "runtime_asset_id": "DA_Soul_Common_Sloth05",
+      "soul_id": "SOULS_COMMON_SLOTH05",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_COMMON_SLOTH05",
+        "Slothful Soul Ⅴ",
+        "怠惰之魂Ⅴ",
+        "怠惰の魂Ⅴ"
+      ],
+      "category_id": 1,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 1,
+      "names": {
+        "zh-Hans": "怠惰之魂Ⅴ",
+        "en": "Slothful Soul Ⅴ",
+        "ja": "怠惰の魂Ⅴ"
+      },
+      "descriptions": {
+        "zh-Hans": "下一轮中，地狱之酒“贝尔芬格蜂蜜酒”的出现概率提升。",
+        "en": "During the next round, Hell's liquor \"Belphemead\" will be more likely to show up.",
+        "ja": "次のラウンドは、地獄のお酒『ベルフェミード』の出現確率がアップする。"
+      },
+      "confession_quote_zh": "若是渴求吾之力量……\n便将铭刻于灵魂深处的“怠惰之罪”向吾告解吧……"
+    },
+    "DA_Soul_Common_Wrath05": {
+      "runtime_asset_id": "DA_Soul_Common_Wrath05",
+      "soul_id": "SOULS_COMMON_WRATH05",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_COMMON_WRATH05",
+        "Wrathful Soul Ⅴ",
+        "愤怒之魂Ⅴ",
+        "憤怒の魂Ⅴ"
+      ],
+      "category_id": 1,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 1,
+      "names": {
+        "zh-Hans": "愤怒之魂Ⅴ",
+        "en": "Wrathful Soul Ⅴ",
+        "ja": "憤怒の魂Ⅴ"
+      },
+      "descriptions": {
+        "zh-Hans": "下一轮中，地狱之酒“撒旦伏特加”的出现概率提升。",
+        "en": "During the next round, Hell's liquor \"Satavodka\" will be more likely to show up.",
+        "ja": "次のラウンドは、地獄のお酒『サタウォッカ』の出現確率がアップする。"
+      },
+      "confession_quote_zh": "若是渴求吾之力量，\n就将铭刻于灵魂深处的“愤怒之罪”给我好好告解！"
+    },
+    "DA_Soul_Special_Gold01": {
+      "runtime_asset_id": "DA_Soul_Special_Gold01",
+      "soul_id": "SOULS_SPECIAL_GOLD01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_SPECIAL_GOLD01",
+        "Golden Soul",
+        "黄金之魂",
+        "黄金の魂"
+      ],
+      "category_id": 2,
+      "appear_on": 0,
+      "required_coin": 0,
+      "draw_weight": 1,
+      "names": {
+        "zh-Hans": "黄金之魂",
+        "en": "Golden Soul",
+        "ja": "黄金の魂"
+      },
+      "descriptions": {
+        "zh-Hans": "手牌上限 +1。\n可引出一把特别的钥匙。",
+        "en": "Your max hand size will be increased by 1.\nYou will be able to bring forth a special key.",
+        "ja": "手札上限が＋1される。\nとくべつな鍵を導き出すことができる。"
+      },
+      "confession_quote_zh": "我是你的一部分。是未得赦免的罪之碎片。\n若有吞下的勇气，便赐你“钥匙”。"
+    },
+    "DA_Soul_Special_Silver01": {
+      "runtime_asset_id": "DA_Soul_Special_Silver01",
+      "soul_id": "SOULS_SPECIAL_SILVER01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_SPECIAL_SILVER01",
+        "Silver Soul",
+        "白银之魂",
+        "白銀の魂"
+      ],
+      "category_id": 2,
+      "appear_on": 0,
+      "required_coin": 0,
+      "draw_weight": 1,
+      "names": {
+        "zh-Hans": "白银之魂",
+        "en": "Silver Soul",
+        "ja": "白銀の魂"
+      },
+      "descriptions": {
+        "zh-Hans": "手牌上限 +1。\n可引出一把特别的钥匙。",
+        "en": "Your max hand size will be increased by 1.\nYou will be able to bring forth a special key.",
+        "ja": "手札上限が＋1される。\nとくべつな鍵を導き出すことができる。"
+      },
+      "confession_quote_zh": "我是你的一部分，是你遗忘的罪之碎片。\n若有吞下的勇气，便赐你“钥匙”。"
+    },
+    "DA_Soul_Unique_Charity01": {
+      "runtime_asset_id": "DA_Soul_Unique_Charity01",
+      "soul_id": "SOULS_UNIQUE_CHARITY01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_CHARITY01",
+        "Benevolent Soul",
+        "慈爱之魂",
+        "慈愛ある魂"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "慈爱之魂",
+        "en": "Benevolent Soul",
+        "ja": "慈愛ある魂"
+      },
+      "descriptions": {
+        "zh-Hans": "“醉酒度上限” +5。",
+        "en": "Your max intoxication will be increased by 5.",
+        "ja": "『酔い度上限』が＋5される。"
+      },
+      "confession_quote_zh": "若是想要慈爱之力，\n就向我告解你对所犯罪孽的忏悔吧。"
+    },
+    "DA_Soul_Unique_Courage01": {
+      "runtime_asset_id": "DA_Soul_Unique_Courage01",
+      "soul_id": "SOULS_UNIQUE_COURAGE01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_COURAGE01",
+        "Courageous Soul",
+        "勇气之魂",
+        "勇気ある魂"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "勇气之魂",
+        "en": "Courageous Soul",
+        "ja": "勇気ある魂"
+      },
+      "descriptions": {
+        "zh-Hans": "“醉酒度上限” +5。",
+        "en": "Your max intoxication will be increased by 5.",
+        "ja": "『酔い度上限』が＋5される。"
+      },
+      "confession_quote_zh": "若欲求勇气之力，\n还请向我告解你对所犯罪孽的忏悔。"
+    },
+    "DA_Soul_Unique_Dareka01": {
+      "runtime_asset_id": "DA_Soul_Unique_Dareka01",
+      "soul_id": "SOULS_UNIQUE_DAREKA01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_DAREKA01",
+        "Lost Soul Ⅰ",
+        "无名之魂Ⅰ",
+        "ダレカの魂Ⅰ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "无名之魂Ⅰ",
+        "en": "Lost Soul Ⅰ",
+        "ja": "ダレカの魂Ⅰ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“查验”“双杯双饮”“冷静”得到强化，可根据醉酒度解锁 Lv. 2 的效果。",
+        "en": "The \"Check,\" \"Double-Fist,\" and \"Cool Off\" Drunken Deception cards will be enhanced. Their Lv. 2 effects become available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『チェック』『トゥーハンド』『クールダウン』が強化され、酔い度によって Lv. 2 の効果が解放される。"
+      },
+      "confession_quote_zh": "（若渴求力量，\n便将沉睡于灵魂深处的罪孽进行告解吧。）"
+    },
+    "DA_Soul_Unique_Dareka02": {
+      "runtime_asset_id": "DA_Soul_Unique_Dareka02",
+      "soul_id": "SOULS_UNIQUE_DAREKA02",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_DAREKA02",
+        "Lost Soul Ⅱ",
+        "无名之魂Ⅱ",
+        "ダレカの魂Ⅱ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "无名之魂Ⅱ",
+        "en": "Lost Soul Ⅱ",
+        "ja": "ダレカの魂Ⅱ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“查验”“双杯双饮”“冷静”得到强化，可根据醉酒度解锁 Lv. 3 的效果。",
+        "en": "The \"Check,\" \"Double-Fist,\" and \"Cool Off\" Drunken Deception cards will be enhanced, and their Lv. 3 effects become available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『チェック』『トゥーハンド』『クールダウン』が強化され、酔い度によって Lv. 3 の効果が解放される。"
+      },
+      "confession_quote_zh": "（若渴求力量，\n便将侵蚀灵魂的罪孽进行告解吧。）"
+    },
+    "DA_Soul_Unique_Dareka03": {
+      "runtime_asset_id": "DA_Soul_Unique_Dareka03",
+      "soul_id": "SOULS_UNIQUE_DAREKA03",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_DAREKA03",
+        "Lost Soul Ⅲ",
+        "无名之魂Ⅲ",
+        "ダレカの魂Ⅲ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "无名之魂Ⅲ",
+        "en": "Lost Soul Ⅲ",
+        "ja": "ダレカの魂Ⅲ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“查验”“双杯双饮”“冷静”得到强化，可根据醉酒度解锁 Lv. MAX 的效果。",
+        "en": "The \"Check,\" \"Double-Fist,\" and \"Cool Off\" Drunken Deception cards will be enhanced, and their Lv. MAX effects become available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『チェック』『トゥーハンド』『クールダウン』が強化され、酔い度によって Lv. MAX の効果が解放される。"
+      },
+      "confession_quote_zh": "（若渴求力量，\n便为了证明你自己，将罪孽进行告解吧。）"
+    },
+    "DA_Soul_Unique_Envy01": {
+      "runtime_asset_id": "DA_Soul_Unique_Envy01",
+      "soul_id": "SOULS_UNIQUE_ENVY01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_ENVY01",
+        "Envious Soul Ⅰ",
+        "嫉妒之魂Ⅰ",
+        "嫉妬の魂Ⅰ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 5,
+      "names": {
+        "zh-Hans": "嫉妒之魂Ⅰ",
+        "en": "Envious Soul Ⅰ",
+        "ja": "嫉妬の魂Ⅰ"
+      },
+      "descriptions": {
+        "zh-Hans": "地狱之酒“利维坦阿夸维特”将出现在俄罗斯轮盘中。\n饮用后的下一个抽牌环节，获得酒诡“重置一饮”。",
+        "en": "Hell's liquor \"Leviavit\" can now show up in Russian roulette.\nAfter you drink it, you will obtain the \"Resetting Shot\" Drunken Deception card during the next draw phase.",
+        "ja": "地獄のお酒『レヴィアヴィット』がロシアンルーレットに出現。\n飲んだ次のドローフェイズに酩酊トリック『リセットショット』を獲得。"
+      },
+      "confession_quote_zh": "若是渴求我的力量，\n就承认“嫉妒之罪”，向我告解，好吗？"
+    },
+    "DA_Soul_Unique_Envy02": {
+      "runtime_asset_id": "DA_Soul_Unique_Envy02",
+      "soul_id": "SOULS_UNIQUE_ENVY02",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_ENVY02",
+        "Envious Soul Ⅱ",
+        "嫉妒之魂Ⅱ",
+        "嫉妬の魂Ⅱ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 5,
+      "names": {
+        "zh-Hans": "嫉妒之魂Ⅱ",
+        "en": "Envious Soul Ⅱ",
+        "ja": "嫉妬の魂Ⅱ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“重置一饮”得到强化，\n可根据醉酒度解锁 Lv. 2 的效果。",
+        "en": "The \"Resetting Shot\" Drunken Deception card will be enhanced.\nIts Lv. 2 effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『リセットショット』が強化され、\n酔い度によって Lv. 2 の効果が解放される。"
+      },
+      "confession_quote_zh": "若是渴求我的力量，\n就培育“嫉妒之罪”，向我告解，好吗？"
+    },
+    "DA_Soul_Unique_Envy03": {
+      "runtime_asset_id": "DA_Soul_Unique_Envy03",
+      "soul_id": "SOULS_UNIQUE_ENVY03",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_ENVY03",
+        "Envious Soul Ⅲ",
+        "嫉妒之魂Ⅲ",
+        "嫉妬の魂Ⅲ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 5,
+      "names": {
+        "zh-Hans": "嫉妒之魂Ⅲ",
+        "en": "Envious Soul Ⅲ",
+        "ja": "嫉妬の魂Ⅲ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“重置一饮”得到强化，\n可根据醉酒度解锁 Lv. 3 的效果。",
+        "en": "The \"Resetting Shot\" Drunken Deception card will be enhanced.\nIts Lv. 3 effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『リセットショット』が強化され、\n酔い度によって Lv. 3 の効果が解放される。"
+      },
+      "confession_quote_zh": "若是渴求我的力量，\n就自困于“嫉妒之罪”，向我告解，好吗？"
+    },
+    "DA_Soul_Unique_Envy04": {
+      "runtime_asset_id": "DA_Soul_Unique_Envy04",
+      "soul_id": "SOULS_UNIQUE_ENVY04",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_ENVY04",
+        "Envious Soul Ⅳ",
+        "嫉妒之魂Ⅳ",
+        "嫉妬の魂Ⅳ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 5,
+      "names": {
+        "zh-Hans": "嫉妒之魂Ⅳ",
+        "en": "Envious Soul Ⅳ",
+        "ja": "嫉妬の魂Ⅳ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“重置一饮”得到强化，\n可根据醉酒度解锁 Lv. MAX 的效果。",
+        "en": "The \"Resetting Shot\" Drunken Deception card will be enhanced.\nIts Lv. MAX effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『リセットショット』が強化され、\n酔い度によって Lv. MAX の効果が解放される。"
+      },
+      "confession_quote_zh": "若是渴求我的力量，\n就将再也无法赎清的“嫉妒之罪”向我告解，好吗？"
+    },
+    "DA_Soul_Unique_Faith01": {
+      "runtime_asset_id": "DA_Soul_Unique_Faith01",
+      "soul_id": "SOULS_UNIQUE_FAITH01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_FAITH01",
+        "Faithful Soul",
+        "信仰之魂",
+        "信仰ある魂"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "信仰之魂",
+        "en": "Faithful Soul",
+        "ja": "信仰ある魂"
+      },
+      "descriptions": {
+        "zh-Hans": "“醉酒度上限” +5。",
+        "en": "Your max intoxication will be increased by 5.",
+        "ja": "『酔い度上限』が＋5される。"
+      },
+      "confession_quote_zh": "若欲求信仰之力，\n便向我告解你对所犯罪孽的忏悔。"
+    },
+    "DA_Soul_Unique_Gluttony01": {
+      "runtime_asset_id": "DA_Soul_Unique_Gluttony01",
+      "soul_id": "SOULS_UNIQUE_GLUTTONY01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_GLUTTONY01",
+        "Gluttonous Soul Ⅰ",
+        "暴食之魂Ⅰ",
+        "暴食の魂Ⅰ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "暴食之魂Ⅰ",
+        "en": "Gluttonous Soul Ⅰ",
+        "ja": "暴食の魂Ⅰ"
+      },
+      "descriptions": {
+        "zh-Hans": "地狱之酒“别西卜波本”将出现在俄罗斯轮盘中。\n饮用后的下一个抽牌环节，获得酒诡“兴奋剂”。",
+        "en": "Hell's liquor \"Beelzebourbon\" can now show up in Russian roulette.\nAfter you drink it, you will obtain the \"Doping\" Drunken Deception card during the next draw phase.",
+        "ja": "地獄のお酒『ベルゼバボン』がロシアンルーレットに出現。\n飲んだ次のドローフェイズに、酩酊トリック『ドーピング』を獲得。"
+      },
+      "confession_quote_zh": "若想要俺的力量，\n就承认“暴食之罪”，告解去吧。"
+    },
+    "DA_Soul_Unique_Gluttony02": {
+      "runtime_asset_id": "DA_Soul_Unique_Gluttony02",
+      "soul_id": "SOULS_UNIQUE_GLUTTONY02",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_GLUTTONY02",
+        "Gluttonous Soul Ⅱ",
+        "暴食之魂Ⅱ",
+        "暴食の魂Ⅱ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "暴食之魂Ⅱ",
+        "en": "Gluttonous Soul Ⅱ",
+        "ja": "暴食の魂Ⅱ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“兴奋剂”得到强化，\n可根据醉酒度解锁 Lv. 2 的效果。",
+        "en": "The \"Doping\" Drunken Deception card will be enhanced.\nIts Lv. 2 effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『ドーピング』が強化され、\n酔い度によって Lv. 2 の効果が解放される。"
+      },
+      "confession_quote_zh": "若想要俺的力量，\n就品品“暴食之罪”的滋味，告解去吧。"
+    },
+    "DA_Soul_Unique_Gluttony03": {
+      "runtime_asset_id": "DA_Soul_Unique_Gluttony03",
+      "soul_id": "SOULS_UNIQUE_GLUTTONY03",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_GLUTTONY03",
+        "Gluttonous Soul Ⅲ",
+        "暴食之魂Ⅲ",
+        "暴食の魂Ⅲ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "暴食之魂Ⅲ",
+        "en": "Gluttonous Soul Ⅲ",
+        "ja": "暴食の魂Ⅲ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“兴奋剂”得到强化，\n可根据醉酒度解锁 Lv. 3 的效果。",
+        "en": "The \"Doping\" Drunken Deception card will be enhanced.\nIts Lv. 3 effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『ドーピング』が強化され、\n酔い度によって Lv. 3 の効果が解放される。"
+      },
+      "confession_quote_zh": "若想要俺的力量，\n就把“暴食之罪”吞下肚，告解去吧。"
+    },
+    "DA_Soul_Unique_Gluttony04": {
+      "runtime_asset_id": "DA_Soul_Unique_Gluttony04",
+      "soul_id": "SOULS_UNIQUE_GLUTTONY04",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_GLUTTONY04",
+        "Gluttonous Soul Ⅳ",
+        "暴食之魂Ⅳ",
+        "暴食の魂Ⅳ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "暴食之魂Ⅳ",
+        "en": "Gluttonous Soul Ⅳ",
+        "ja": "暴食の魂Ⅳ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“兴奋剂”得到强化，\n可根据醉酒度解锁 Lv. MAX 的效果。",
+        "en": "The \"Doping\" Drunken Deception card will be enhanced.\nIts Lv. MAX effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『ドーピング』が強化され、\n酔い度によって Lv. MAX の効果が解放される。"
+      },
+      "confession_quote_zh": "若想要俺的力量，\n就把再也无法赎清的“暴食之罪”向我告解了吧。"
+    },
+    "DA_Soul_Unique_Greed01": {
+      "runtime_asset_id": "DA_Soul_Unique_Greed01",
+      "soul_id": "SOULS_UNIQUE_GREED01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_GREED01",
+        "Greedy Soul Ⅰ",
+        "贪婪之魂Ⅰ",
+        "強欲の魂Ⅰ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 15,
+      "names": {
+        "zh-Hans": "贪婪之魂Ⅰ",
+        "en": "Greedy Soul Ⅰ",
+        "ja": "強欲の魂Ⅰ"
+      },
+      "descriptions": {
+        "zh-Hans": "地狱之酒“玛门君度”将出现在俄罗斯轮盘中。\n饮用后的下一个抽牌环节，获得酒诡“恶魔的祝福”。",
+        "en": "Hell's liquor \"Mammotreau\" can now show up in Russian roulette.\nAfter you drink it, you will obtain the \"Demon's Blessing\" Drunken Deception card during the next draw phase.",
+        "ja": "地獄のお酒『マモントロー』がロシアンルーレットに出現。\n飲んだ次のドローフェイズに、酩酊トリック『悪魔の祝福』を獲得。"
+      },
+      "confession_quote_zh": "若欲求本座之力，\n便承认“贪婪之罪”，告解便是。"
+    },
+    "DA_Soul_Unique_Greed02": {
+      "runtime_asset_id": "DA_Soul_Unique_Greed02",
+      "soul_id": "SOULS_UNIQUE_GREED02",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_GREED02",
+        "Greedy Soul Ⅱ",
+        "贪婪之魂Ⅱ",
+        "強欲の魂Ⅱ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 15,
+      "names": {
+        "zh-Hans": "贪婪之魂Ⅱ",
+        "en": "Greedy Soul Ⅱ",
+        "ja": "強欲の魂Ⅱ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“恶魔的祝福”得到强化，\n可根据醉酒度解锁 Lv. 2 的效果。",
+        "en": "The \"Demon's Blessing\" Drunken Deception card will be enhanced.\nIts Lv. 2 effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『悪魔の祝福』が強化され、\n酔い度によって Lv. 2 の効果が解放される。"
+      },
+      "confession_quote_zh": "若欲求本座之力，\n便渴求“贪婪之罪”，告解便是。"
+    },
+    "DA_Soul_Unique_Greed03": {
+      "runtime_asset_id": "DA_Soul_Unique_Greed03",
+      "soul_id": "SOULS_UNIQUE_GREED03",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_GREED03",
+        "Greedy Soul Ⅲ",
+        "贪婪之魂Ⅲ",
+        "強欲の魂Ⅲ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 15,
+      "names": {
+        "zh-Hans": "贪婪之魂Ⅲ",
+        "en": "Greedy Soul Ⅲ",
+        "ja": "強欲の魂Ⅲ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“恶魔的祝福”得到强化，\n可根据醉酒度解锁 Lv. 3 的效果。",
+        "en": "The \"Demon's Blessing\" Drunken Deception card will be enhanced.\nIts Lv. 3 effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『悪魔の祝福』が強化され、\n酔い度によって Lv. 3 の効果が解放される。"
+      },
+      "confession_quote_zh": "若欲求本座之力，\n便贪求“贪婪之罪”，告解便是。"
+    },
+    "DA_Soul_Unique_Greed04": {
+      "runtime_asset_id": "DA_Soul_Unique_Greed04",
+      "soul_id": "SOULS_UNIQUE_GREED04",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_GREED04",
+        "Greedy Soul Ⅳ",
+        "贪婪之魂Ⅳ",
+        "強欲の魂Ⅳ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 15,
+      "names": {
+        "zh-Hans": "贪婪之魂Ⅳ",
+        "en": "Greedy Soul Ⅳ",
+        "ja": "強欲の魂Ⅳ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“恶魔的祝福”得到强化，\n可根据醉酒度解锁 Lv. MAX 的效果。",
+        "en": "The \"Demon's Blessing\" Drunken Deception card will be enhanced.\nIts Lv. MAX effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『悪魔の祝福』が強化され、\n酔い度によって Lv. MAX の効果が解放される。"
+      },
+      "confession_quote_zh": "若欲求本座之力，\n便将再也无法赎清的“贪婪之罪”告解便是。"
+    },
+    "DA_Soul_Unique_Hope01": {
+      "runtime_asset_id": "DA_Soul_Unique_Hope01",
+      "soul_id": "SOULS_UNIQUE_HOPE01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_HOPE01",
+        "Hopeful Soul",
+        "希望之魂",
+        "希望ある魂"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "希望之魂",
+        "en": "Hopeful Soul",
+        "ja": "希望ある魂"
+      },
+      "descriptions": {
+        "zh-Hans": "“醉酒度上限” +5。",
+        "en": "Your max intoxication will be increased by 5.",
+        "ja": "『酔い度上限』が＋5される。"
+      },
+      "confession_quote_zh": "若是想要希望之力，\n就向我告解你对所犯罪孽的忏悔。"
+    },
+    "DA_Soul_Unique_Ice01": {
+      "runtime_asset_id": "DA_Soul_Unique_Ice01",
+      "soul_id": "SOULS_UNIQUE_ICE01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_ICE01",
+        "Cursed Soul Ⅰ",
+        "受诅咒之魂Ⅰ",
+        "呪われた魂Ⅰ"
+      ],
+      "category_id": 0,
+      "appear_on": 1,
+      "required_coin": 10,
+      "draw_weight": 1,
+      "names": {
+        "zh-Hans": "受诅咒之魂Ⅰ",
+        "en": "Cursed Soul Ⅰ",
+        "ja": "呪われた魂Ⅰ"
+      },
+      "descriptions": {
+        "zh-Hans": "“醉酒度上限” +5。\n每回合可免费额外使用1次“更改”。",
+        "en": "Your max intoxication will be increased by 5.\nYou can use \"Change\" one additional time per turn at no cost.",
+        "ja": "『酔い度上限』が＋5される。\n毎ターン『チェンジ』をノーコストで＋1回行えるようになる。"
+      },
+      "confession_quote_zh": "嘿嘿……若你哪怕否定自我也想苟活下去，\n就承认“存在之罪”，向吾告解吧……"
+    },
+    "DA_Soul_Unique_Ice02": {
+      "runtime_asset_id": "DA_Soul_Unique_Ice02",
+      "soul_id": "SOULS_UNIQUE_ICE02",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_ICE02",
+        "Cursed Soul Ⅱ",
+        "受诅咒之魂Ⅱ",
+        "呪われた魂Ⅱ"
+      ],
+      "category_id": 0,
+      "appear_on": 1,
+      "required_coin": 10,
+      "draw_weight": 1,
+      "names": {
+        "zh-Hans": "受诅咒之魂Ⅱ",
+        "en": "Cursed Soul Ⅱ",
+        "ja": "呪われた魂Ⅱ"
+      },
+      "descriptions": {
+        "zh-Hans": "“醉酒度上限” +8。\n每回合可免费额外使用1次“更改”。",
+        "en": "Your max intoxication will be increased by 8.\nYou can use \"Change\" one additional time per turn at no cost.",
+        "ja": "『酔い度上限』が＋8される。\n毎ターン『チェンジ』をノーコストで＋1回行えるようになる。"
+      },
+      "confession_quote_zh": "嘿嘿……若你哪怕否定自我也想苟活下去，\n就承认“存在之罪”，向吾告解吧……"
+    },
+    "DA_Soul_Unique_Ice03": {
+      "runtime_asset_id": "DA_Soul_Unique_Ice03",
+      "soul_id": "SOULS_UNIQUE_ICE03",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_ICE03",
+        "Cursed Soul Ⅲ",
+        "受诅咒之魂Ⅲ",
+        "呪われた魂Ⅲ"
+      ],
+      "category_id": 0,
+      "appear_on": 1,
+      "required_coin": 10,
+      "draw_weight": 1,
+      "names": {
+        "zh-Hans": "受诅咒之魂Ⅲ",
+        "en": "Cursed Soul Ⅲ",
+        "ja": "呪われた魂Ⅲ"
+      },
+      "descriptions": {
+        "zh-Hans": "“醉酒度上限” +12。\n每回合可免费额外使用1次“更改”。",
+        "en": "Your max intoxication will be increased by 12.\nYou can use \"Change\" one additional time per turn at no cost.",
+        "ja": "『酔い度上限』が＋12される。\n毎ターン『チェンジ』をノーコストで＋1回行えるようになる。"
+      },
+      "confession_quote_zh": "嘿嘿……若你哪怕否定自我也想苟活下去，\n就承认“存在之罪”，向吾告解吧……"
+    },
+    "DA_Soul_Unique_Justice01": {
+      "runtime_asset_id": "DA_Soul_Unique_Justice01",
+      "soul_id": "SOULS_UNIQUE_JUSTICE01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_JUSTICE01",
+        "Just Soul",
+        "正义之魂",
+        "正義ある魂"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "正义之魂",
+        "en": "Just Soul",
+        "ja": "正義ある魂"
+      },
+      "descriptions": {
+        "zh-Hans": "“醉酒度上限” +5。",
+        "en": "Your max intoxication will be increased by 5.",
+        "ja": "『酔い度上限』が＋5される。"
+      },
+      "confession_quote_zh": "若想要正义之力，\n就向我告解你对所犯罪孽的忏悔吧！"
+    },
+    "DA_Soul_Unique_Lust01": {
+      "runtime_asset_id": "DA_Soul_Unique_Lust01",
+      "soul_id": "SOULS_UNIQUE_LUST01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_LUST01",
+        "Lustful Soul Ⅰ",
+        "色欲之魂Ⅰ",
+        "色欲の魂Ⅰ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 5,
+      "names": {
+        "zh-Hans": "色欲之魂Ⅰ",
+        "en": "Lustful Soul Ⅰ",
+        "ja": "色欲の魂Ⅰ"
+      },
+      "descriptions": {
+        "zh-Hans": "地狱之酒“阿斯莫德杏仁酒”将出现在俄罗斯轮盘中。\n饮用后的下一个抽牌环节，获得酒诡“呕吐之吻”。",
+        "en": "Hell's liquor \"Asmoretto\" can now show up in Russian roulette.\nAfter you drink it, you will obtain the \"Pukey Kiss\" Drunken Deception card during the next draw phase.",
+        "ja": "地獄のお酒『アスモレット』がロシアンルーレットに出現。\n飲んだ次のドローフェイズに、酩酊トリック『ピューキーキス』を獲得。"
+      },
+      "confession_quote_zh": "若是渴求我的力量，\n就承认“色欲之罪”，好好告解吧。"
+    },
+    "DA_Soul_Unique_Lust02": {
+      "runtime_asset_id": "DA_Soul_Unique_Lust02",
+      "soul_id": "SOULS_UNIQUE_LUST02",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_LUST02",
+        "Lustful Soul Ⅱ",
+        "色欲之魂Ⅱ",
+        "色欲の魂Ⅱ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 5,
+      "names": {
+        "zh-Hans": "色欲之魂Ⅱ",
+        "en": "Lustful Soul Ⅱ",
+        "ja": "色欲の魂Ⅱ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“呕吐之吻”得到强化，\n可根据醉酒度解锁 Lv. 2 的效果。",
+        "en": "The \"Pukey Kiss\" Drunken Deception card will be enhanced.\nIts Lv. 2 effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『ピューキーキス』が強化され、\n酔い度によって Lv. 2 の効果が解放される。"
+      },
+      "confession_quote_zh": "若是渴求我的力量，\n就渴求“色欲之罪”，好好告解吧。"
+    },
+    "DA_Soul_Unique_Lust03": {
+      "runtime_asset_id": "DA_Soul_Unique_Lust03",
+      "soul_id": "SOULS_UNIQUE_LUST03",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_LUST03",
+        "Lustful Soul Ⅲ",
+        "色欲之魂Ⅲ",
+        "色欲の魂Ⅲ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 5,
+      "names": {
+        "zh-Hans": "色欲之魂Ⅲ",
+        "en": "Lustful Soul Ⅲ",
+        "ja": "色欲の魂Ⅲ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“呕吐之吻”得到强化，\n可根据醉酒度解锁 Lv. 3 的效果。",
+        "en": "The \"Pukey Kiss\" Drunken Deception card will be enhanced.\nIts Lv. 3 effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『ピューキーキス』が強化され、\n酔い度によって Lv. 3 の効果が解放される。"
+      },
+      "confession_quote_zh": "若是渴求我的力量，\n就沉溺于“色欲之罪”，好好告解吧。"
+    },
+    "DA_Soul_Unique_Lust04": {
+      "runtime_asset_id": "DA_Soul_Unique_Lust04",
+      "soul_id": "SOULS_UNIQUE_LUST04",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_LUST04",
+        "Lustful Soul Ⅳ",
+        "色欲之魂Ⅳ",
+        "色欲の魂Ⅳ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 5,
+      "names": {
+        "zh-Hans": "色欲之魂Ⅳ",
+        "en": "Lustful Soul Ⅳ",
+        "ja": "色欲の魂Ⅳ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“呕吐之吻”得到强化，\n可根据醉酒度解锁 Lv. MAX 的效果。",
+        "en": "The \"Pukey Kiss\" Drunken Deception card will be enhanced.\nIts Lv. MAX effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『ピューキーキス』が強化され、\n酔い度によって Lv. MAX の効果が解放される。"
+      },
+      "confession_quote_zh": "若是渴求我的力量，\n就将再也无法赎清的“色欲之罪”向我告解吧。"
+    },
+    "DA_Soul_Unique_Order01": {
+      "runtime_asset_id": "DA_Soul_Unique_Order01",
+      "soul_id": "SOULS_UNIQUE_ORDER01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_ORDER01",
+        "Disciplined Soul",
+        "秩序之魂",
+        "秩序ある魂"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "秩序之魂",
+        "en": "Disciplined Soul",
+        "ja": "秩序ある魂"
+      },
+      "descriptions": {
+        "zh-Hans": "“醉酒度上限” +5。",
+        "en": "Your max intoxication will be increased by 5.",
+        "ja": "『酔い度上限』が＋5される。"
+      },
+      "confession_quote_zh": "若欲求力量之秩序，\n便向我告解你对所犯罪孽的忏悔。"
+    },
+    "DA_Soul_Unique_Pride01": {
+      "runtime_asset_id": "DA_Soul_Unique_Pride01",
+      "soul_id": "SOULS_UNIQUE_PRIDE01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_PRIDE01",
+        "Prideful Soul Ⅰ",
+        "傲慢之魂Ⅰ",
+        "傲慢の魂Ⅰ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 15,
+      "names": {
+        "zh-Hans": "傲慢之魂Ⅰ",
+        "en": "Prideful Soul Ⅰ",
+        "ja": "傲慢の魂Ⅰ"
+      },
+      "descriptions": {
+        "zh-Hans": "地狱之酒“路西法苦艾酒”将出现在俄罗斯轮盘中。\n饮用后的下一个抽牌环节，获得酒诡“天堂地狱”。",
+        "en": "Hell's liquor \"Lucifabsinthe\" can now show up in Russian roulette.\nAfter you drink it, you will obtain the \"Heaven or Hell\" Drunken Deception card during the next draw phase.",
+        "ja": "地獄のお酒『ルシファブサン』がロシアンルーレットに出現。\n飲んだ次のドローフェイズに、酩酊トリック『天国地獄』を獲得。"
+      },
+      "confession_quote_zh": "若是渴求吾之力量，\n便承认“傲慢之罪”，向吾告解吧。"
+    },
+    "DA_Soul_Unique_Pride02": {
+      "runtime_asset_id": "DA_Soul_Unique_Pride02",
+      "soul_id": "SOULS_UNIQUE_PRIDE02",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_PRIDE02",
+        "Prideful Soul Ⅱ",
+        "傲慢之魂Ⅱ",
+        "傲慢の魂Ⅱ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 15,
+      "names": {
+        "zh-Hans": "傲慢之魂Ⅱ",
+        "en": "Prideful Soul Ⅱ",
+        "ja": "傲慢の魂Ⅱ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“天堂地狱”得到强化，\n可根据醉酒度解锁 Lv. 2 的效果。",
+        "en": "The \"Heaven or Hell\" Drunken Deception card will be enhanced.\nIts Lv. 2 effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『天国地獄』が強化され、\n酔い度によって Lv. 2 の効果が解放される。"
+      },
+      "confession_quote_zh": "若是渴求吾之力量，\n便以“傲慢之罪”为荣，向吾告解吧。"
+    },
+    "DA_Soul_Unique_Pride03": {
+      "runtime_asset_id": "DA_Soul_Unique_Pride03",
+      "soul_id": "SOULS_UNIQUE_PRIDE03",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_PRIDE03",
+        "Prideful Soul Ⅲ",
+        "傲慢之魂Ⅲ",
+        "傲慢の魂Ⅲ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 15,
+      "names": {
+        "zh-Hans": "傲慢之魂Ⅲ",
+        "en": "Prideful Soul Ⅲ",
+        "ja": "傲慢の魂Ⅲ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“天堂地狱”得到强化，\n可根据醉酒度解锁 Lv. 3 的效果。",
+        "en": "The \"Heaven or Hell\" Drunken Deception card will be enhanced.\nIts Lv. 3 effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『天国地獄』が強化され、\n酔い度によって Lv. 3 の効果が解放される。"
+      },
+      "confession_quote_zh": "若是渴求吾之力量，\n便以“傲慢之罪”为傲，向吾告解吧。"
+    },
+    "DA_Soul_Unique_Pride04": {
+      "runtime_asset_id": "DA_Soul_Unique_Pride04",
+      "soul_id": "SOULS_UNIQUE_PRIDE04",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_PRIDE04",
+        "Prideful Soul Ⅳ",
+        "傲慢之魂Ⅳ",
+        "傲慢の魂Ⅳ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 15,
+      "names": {
+        "zh-Hans": "傲慢之魂Ⅳ",
+        "en": "Prideful Soul Ⅳ",
+        "ja": "傲慢の魂Ⅳ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“天堂地狱”得到强化，\n可根据醉酒度解锁 Lv. MAX 的效果。",
+        "en": "The \"Heaven or Hell\" Drunken Deception card will be enhanced.\nIts Lv. MAX effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『天国地獄』が強化され、\n酔い度によって Lv. MAX の効果が解放される。"
+      },
+      "confession_quote_zh": "若是渴求吾之力量，\n便将已然无法赎清的“傲慢之罪”向吾告解吧。"
+    },
+    "DA_Soul_Unique_Prudence01": {
+      "runtime_asset_id": "DA_Soul_Unique_Prudence01",
+      "soul_id": "SOULS_UNIQUE_PRUDENCE01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_PRUDENCE01",
+        "Prudent Soul",
+        "深思之魂",
+        "思慮ある魂"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "深思之魂",
+        "en": "Prudent Soul",
+        "ja": "思慮ある魂"
+      },
+      "descriptions": {
+        "zh-Hans": "“醉酒度上限” +5。",
+        "en": "Your max intoxication will be increased by 5.",
+        "ja": "『酔い度上限』が＋5される。"
+      },
+      "confession_quote_zh": "若想要深思之力，\n便向我告解你对所犯罪孽的忏悔吧。"
+    },
+    "DA_Soul_Unique_Sloth01": {
+      "runtime_asset_id": "DA_Soul_Unique_Sloth01",
+      "soul_id": "SOULS_UNIQUE_SLOTH01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_SLOTH01",
+        "Slothful Soul Ⅰ",
+        "怠惰之魂Ⅰ",
+        "怠惰の魂Ⅰ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "怠惰之魂Ⅰ",
+        "en": "Slothful Soul Ⅰ",
+        "ja": "怠惰の魂Ⅰ"
+      },
+      "descriptions": {
+        "zh-Hans": "地狱之酒“贝尔芬格蜂蜜酒”将出现在俄罗斯轮盘中。\n饮用后的下一个抽牌环节，获得酒诡“错乱之钟”。",
+        "en": "Hell's liquor \"Belphemead\" can now show up in Russian roulette.\nAfter you drink it, you will obtain the \"Bell of Confusion\" Drunken Deception card during the next draw phase.",
+        "ja": "地獄のお酒『ベルフェミード』がロシアンルーレットに出現。\n飲んだ次のドローフェイズに、酩酊トリック『錯乱の鐘』を獲得。"
+      },
+      "confession_quote_zh": "若是渴求吾之力量……\n便承认“怠惰之罪”，向吾告解吧……"
+    },
+    "DA_Soul_Unique_Sloth02": {
+      "runtime_asset_id": "DA_Soul_Unique_Sloth02",
+      "soul_id": "SOULS_UNIQUE_SLOTH02",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_SLOTH02",
+        "Slothful Soul Ⅱ",
+        "怠惰之魂Ⅱ",
+        "怠惰の魂Ⅱ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "怠惰之魂Ⅱ",
+        "en": "Slothful Soul Ⅱ",
+        "ja": "怠惰の魂Ⅱ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“错乱之钟”得到强化，\n可根据醉酒度解锁 Lv. 2 的效果。",
+        "en": "The \"Bell of Confusion\" Drunken Deception card will be enhanced.\nIts Lv. 2 effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『錯乱の鐘』が強化され、\n酔い度によって Lv. 2 の効果が解放される。"
+      },
+      "confession_quote_zh": "若是渴求吾之力量……\n便纵容“怠惰之罪”，向吾告解吧……"
+    },
+    "DA_Soul_Unique_Sloth03": {
+      "runtime_asset_id": "DA_Soul_Unique_Sloth03",
+      "soul_id": "SOULS_UNIQUE_SLOTH03",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_SLOTH03",
+        "Slothful Soul Ⅲ",
+        "怠惰之魂Ⅲ",
+        "怠惰の魂Ⅲ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "怠惰之魂Ⅲ",
+        "en": "Slothful Soul Ⅲ",
+        "ja": "怠惰の魂Ⅲ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“错乱之钟”得到强化，\n可根据醉酒度解锁 Lv. 3 的效果。",
+        "en": "The \"Bell of Confusion\" Drunken Deception card will be enhanced.\nIts Lv. 3 effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『錯乱の鐘』が強化され、\n酔い度によって Lv. 3 の効果が解放される。"
+      },
+      "confession_quote_zh": "若是渴求吾之力量……\n便沉溺于怠惰之罪，向吾告解吧……"
+    },
+    "DA_Soul_Unique_Sloth04": {
+      "runtime_asset_id": "DA_Soul_Unique_Sloth04",
+      "soul_id": "SOULS_UNIQUE_SLOTH04",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_SLOTH04",
+        "Slothful Soul Ⅳ",
+        "怠惰之魂Ⅳ",
+        "怠惰の魂Ⅳ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 10,
+      "names": {
+        "zh-Hans": "怠惰之魂Ⅳ",
+        "en": "Slothful Soul Ⅳ",
+        "ja": "怠惰の魂Ⅳ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“错乱之钟”得到强化，\n可根据醉酒度解锁 Lv. MAX 的效果。",
+        "en": "The \"Bell of Confusion\" Drunken Deception card will be enhanced.\nIts Lv. MAX effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『錯乱の鐘』が強化され、\n酔い度によって Lv. MAX の効果が解放される。"
+      },
+      "confession_quote_zh": "若是渴求吾之力量……\n便将再也无法赎清的“怠惰之罪”向吾告解吧……"
+    },
+    "DA_Soul_Unique_Wrath01": {
+      "runtime_asset_id": "DA_Soul_Unique_Wrath01",
+      "soul_id": "SOULS_UNIQUE_WRATH01",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_WRATH01",
+        "Wrathful Soul Ⅰ",
+        "愤怒之魂Ⅰ",
+        "憤怒の魂Ⅰ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 20,
+      "names": {
+        "zh-Hans": "愤怒之魂Ⅰ",
+        "en": "Wrathful Soul Ⅰ",
+        "ja": "憤怒の魂Ⅰ"
+      },
+      "descriptions": {
+        "zh-Hans": "地狱之酒“撒旦伏特加”将出现在俄罗斯轮盘中。\n饮用后的下一个抽牌环节，获得酒诡“碎杯破局”。",
+        "en": "Hell's liquor \"Satavodka\" can now show up in Russian roulette.\nAfter you drink it, you will obtain the \"Breakthrough\" Drunken Deception card during the next draw phase.",
+        "ja": "地獄のお酒『サタウォッカ』がロシアンルーレットに出現。\n飲んだ次のドローフェイズに、酩酊トリック『ブレイクスルー』を獲得。"
+      },
+      "confession_quote_zh": "若是渴求吾之力量，\n就承认“愤怒之罪”，给我好好告解。"
+    },
+    "DA_Soul_Unique_Wrath02": {
+      "runtime_asset_id": "DA_Soul_Unique_Wrath02",
+      "soul_id": "SOULS_UNIQUE_WRATH02",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_WRATH02",
+        "Wrathful Soul Ⅱ",
+        "愤怒之魂Ⅱ",
+        "憤怒の魂Ⅱ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 20,
+      "names": {
+        "zh-Hans": "愤怒之魂Ⅱ",
+        "en": "Wrathful Soul Ⅱ",
+        "ja": "憤怒の魂Ⅱ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“碎杯破局”得到强化，\n可根据醉酒度解锁 Lv. 2 的效果。",
+        "en": "The \"Breakthrough\" Drunken Deception card will be enhanced.\nIts Lv. 2 effect will be unlocked depending on your intoxication.",
+        "ja": "酩酊トリックカード『ブレイクスルー』が強化され、\n酔い度によって Lv. 2 の効果が解放される。"
+      },
+      "confession_quote_zh": "若是渴求吾之力量，\n就赞颂“愤怒之罪”，给我好好告解。"
+    },
+    "DA_Soul_Unique_Wrath03": {
+      "runtime_asset_id": "DA_Soul_Unique_Wrath03",
+      "soul_id": "SOULS_UNIQUE_WRATH03",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_WRATH03",
+        "Wrathful Soul Ⅲ",
+        "愤怒之魂Ⅲ",
+        "憤怒の魂Ⅲ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 20,
+      "names": {
+        "zh-Hans": "愤怒之魂Ⅲ",
+        "en": "Wrathful Soul Ⅲ",
+        "ja": "憤怒の魂Ⅲ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“碎杯破局”得到强化，\n可根据醉酒度解锁 Lv. 3 的效果。",
+        "en": "The \"Breakthrough\" Drunken Deception card will be enhanced.\nIts Lv. 3 effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『ブレイクスルー』が強化され、\n酔い度によって Lv. 3 の効果が解放される。"
+      },
+      "confession_quote_zh": "若是渴求吾之力量，\n就燃起“愤怒之罪”，给我好好告解。"
+    },
+    "DA_Soul_Unique_Wrath04": {
+      "runtime_asset_id": "DA_Soul_Unique_Wrath04",
+      "soul_id": "SOULS_UNIQUE_WRATH04",
+      "runtime_verified": true,
+      "aliases": [
+        "SOULS_UNIQUE_WRATH04",
+        "Wrathful Soul Ⅳ",
+        "愤怒之魂Ⅳ",
+        "憤怒の魂Ⅳ"
+      ],
+      "category_id": 0,
+      "appear_on": 0,
+      "required_coin": 50,
+      "draw_weight": 20,
+      "names": {
+        "zh-Hans": "愤怒之魂Ⅳ",
+        "en": "Wrathful Soul Ⅳ",
+        "ja": "憤怒の魂Ⅳ"
+      },
+      "descriptions": {
+        "zh-Hans": "酒诡卡“碎杯破局”得到强化，\n可根据醉酒度解锁 Lv. MAX 的效果。",
+        "en": "The \"Breakthrough\" Drunken Deception card will be enhanced.\nIts Lv. MAX effect becomes available once your intoxication is high enough.",
+        "ja": "酩酊トリックカード『ブレイクスルー』が強化され、\n酔い度によって Lv. MAX の効果が解放される。"
+      },
+      "confession_quote_zh": "若是渴求吾之力量，\n就将再也无法赎清的“愤怒之罪”给我好好告解。"
+    }
+  }
+}

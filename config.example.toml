@@ -1,0 +1,112 @@
+# Configuration for Tipsy Goddess Bidirectional MCP Server
+# Copy this file to config.toml and customize as needed.
+
+[server]
+host = "127.0.0.1"
+port = 47651
+# Path to data directory containing rules.md, persona_*.md, localization_catalog.json, voice_battle_lines.tsv
+data_dir = "data"
+
+[ipc]
+# Shared flat IPC directory mirrored by the RE-UE4SS Lua Bridge.
+# Leave empty to default to %LOCALAPPDATA%/TipsyGoddessMCP/ipc (or ./ipc fallback).
+dir = ""
+# Poll interval (seconds) for scanning incoming state_<session>_<seq>.json files.
+poll_interval_seconds = 0.015
+# Heartbeat refresh interval (seconds) written to control.json.
+heartbeat_interval_seconds = 2.0
+# Seat lease TTL (seconds); Lua releases the seat if MCP heartbeats stop beyond this TTL.
+seat_lease_ttl_seconds = 10.0
+# Bridge liveness threshold (seconds); if no state/keepalive arrives within this window,
+# the MCP server treats the Lua Bridge as disconnected.
+bridge_stale_timeout_seconds = 4.0
+# Max wait (seconds) for Lua Bridge to acknowledge a dispatched command.
+command_ack_timeout_seconds = 5.0
+# Number of recent state files to retain in ipc_dir during rolling cleanup.
+retain_state_files = 20
+
+[turn]
+# Configurable turn decision timeout (seconds).
+# If a claimed seat fails to submit an action within this window, the MCP server
+# sends a `fallback_turn` command to the Lua Bridge so the game never deadlocks.
+timeout_seconds = 60.0
+# Default max block duration (seconds) for wait_for_turn() when caller omits timeout_seconds.
+default_wait_seconds = 30.0
+
+[game]
+# Pure Battle Mode (Continuous Duel Mode): propagated to Lua Bridge via control.json.
+# When true, Lua loops consecutive tabletop matches cleanly without returning to the
+# 3D bar map (does NOT enable fast-forward or auto-skip).
+pure_battle_mode = false
+# Opt-in AI-vs-AI fast-forward / cutscene auto-skip mode.
+# Strictly decoupled from pure_battle_mode; ALWAYS false by default for normal human play.
+fast_forward = false
+
+[pure_battle]
+# True Pure Battle Mode loadout (applied in memory only. The Lua save guard backs up and restores GameData.sav).
+# Always sets Player Lv.20 (base 34 max_alcohol, 2 initial hand, 7 hand limit, 3 candles), unlocks all 11 drinks,
+# and sets all 10 playable trick cards to Lv.MAX.
+# Native difficulty: "normal" (【纯饮】1.0x Goddess HP) | "hard" (【加浓】1.5x Goddess HP).
+difficulty = "normal"
+# Goddess HP mode: "fixed" (Stage 4 full 16 Femme rules, same HP every match) | "endless" (Stage 5 99-round ladder).
+goddess_hp_mode = "fixed"
+# Base Goddess max_alcohol in "fixed" mode (presets: 48 / 78 / 108 / 138 / 168; scales x1.5 in "hard" difficulty).
+goddess_fixed_hp = 108
+# Starting base HP threshold in "endless" mode (picks first Stage 5 round with FamAlcoholMax >= endless_start_hp).
+endless_start_hp = 108
+# Optional explicit 1-based Stage 5 starting round (1..99); 0 derives from endless_start_hp.
+endless_start_round = 0
+# Optional Virtue Souls (0..7, each +5 player max_alcohol -> 34..69).
+virtue_souls_count = 0
+# Optional Gold/Silver Souls (0..2, each +1 hand limit -> 7 / 8 / 9).
+gold_silver_souls_count = 0
+# Optional Common Temporary Next-Round Souls (0..3 max, matching vanilla SoulDropCount = 3).
+# Valid IDs: SOULS_COMMON_BLESSED01, SOULS_COMMON_DRUNKARD01, SOULS_COMMON_MISER01, SOULS_COMMON_REJECTION01,
+# SOULS_COMMON_PRIDE05, SOULS_COMMON_SLOTH05, SOULS_COMMON_LUST05, SOULS_COMMON_WRATH05,
+# SOULS_COMMON_GREED05, SOULS_COMMON_ENVY05, SOULS_COMMON_GLUTTONY05
+temp_souls = []
+# Fair starting coins per rematch.
+starting_coins = 300
+# Reset hand to Lv.20 initial active trick count on each rematch.
+reset_hand_on_rematch = true
+
+[goddess]
+# The in-game Goddess mode is Native when the Goddess seat is paused, and defaults
+# to Chaos when an AI takes control. Keeping `can_peek` on selects Hell for an AI Goddess.
+# Hell Mode: allow Femme Soule to voluntarily call peek() AT MOST ONCE per turn,
+# strictly in the post-shuffle window BEFORE the player plays any trick cards
+# (NOT during goddess_turn; publicly notifies the player; reveals base drinks only).
+can_peek = false
+# Safety timeout cap (seconds) for holding player_turn while Goddess finishes the
+# post-shuffle perception window (releases immediately on pass_window / say_dialogue / peek(wait_next=true)).
+# 0.0 uses the built-in 45s safety cap when Hell Mode + AI Goddess are active.
+shuffle_window_hold_seconds = 0.0
+
+[info]
+# A4: expose public tabletop history (drink_history, special_drinks_drunk, tricks_used,
+# reroll_cost) to both seats across all modes.
+public_history = true
+
+[voice]
+# Enable Femme Soule official voice asset resolution & playback (data/voice_battle_lines.tsv).
+enabled = true
+
+[logging]
+# A3: optional directory for per-match JSONL truth/bluff & dialogue logs (empty = disabled).
+match_log_dir = ""
+
+[directives]
+# Chaos and Hell support Hypnosis and bar deals in story and Pure Battle.
+# Hell also supports 「这杯我敢留」 and dare/no_peek deals. Lua (config.lua `directives`) is
+# authoritative for every gameplay number; these keys only gate the MCP tools and set the
+# fallback deal countdown shown in briefs when a pending deal carries no `deadline_at`.
+enabled = true
+# Seconds the Goddess has to answer a deal / Darling has to answer her counter-offer.
+deal_response_timeout_s = 20
+deal_counter_timeout_s = 15
+
+[debug]
+# Fog-of-War debug switch propagated to Lua Bridge via control.json.
+# false (default): strict perspective isolation (/mcp/player vs /mcp/goddess).
+# true: omniscient debug mode exposing full glass contents and events to both seats.
+omniscient = false

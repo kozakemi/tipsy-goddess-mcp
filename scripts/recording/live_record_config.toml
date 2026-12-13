@@ -1,0 +1,55 @@
+# Live Play & Record Configuration — Authentic 1x Player Pacing (Hell Mode, Pure Battle)
+
+[server]
+host = "127.0.0.1"
+port = 47651
+data_dir = "data"
+
+[ipc]
+dir = ""
+poll_interval_seconds = 0.015
+heartbeat_interval_seconds = 2.0
+seat_lease_ttl_seconds = 10.0
+bridge_stale_timeout_seconds = 4.0
+command_ack_timeout_seconds = 5.0
+retain_state_files = 20
+
+[turn]
+# Generous per-turn decision timeout for live external agents (4 minutes)
+timeout_seconds = 240.0
+default_wait_seconds = 60.0
+
+[game]
+# True Pure Battle Mode (Lv.20, all cards Lv.MAX, zero disk save mutation)
+pure_battle_mode = true
+# CRITICAL: 1x authentic native pacing — NO fast-forward, NO cutscene skip
+fast_forward = false
+
+[pure_battle]
+difficulty = "normal"
+goddess_hp_mode = "fixed"
+goddess_fixed_hp = 108
+endless_start_hp = 108
+endless_start_round = 0
+virtue_souls_count = 0
+gold_silver_souls_count = 0
+temp_souls = []
+starting_coins = 300
+reset_hand_on_rematch = true
+
+[goddess]
+# Hell Mode: voluntary free peek() + official voices + bluff/truth mind-games
+can_peek = true
+shuffle_window_hold_seconds = 0.0
+
+[info]
+public_history = true
+
+[voice]
+enabled = true
+
+[logging]
+match_log_dir = "match_logs/live_record"
+
+[debug]
+omniscient = false

@@ -1,0 +1,57 @@
+# The Tipsy Goddess MCP Mod — Non-Commercial License & Disclaimer
+
+Copyright (c) 2026 yuchen-ya
+
+## 1. Non-Commercial Use Only
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+the original source code, scripts, configuration templates, and documentation in
+this repository (the "Mod") to use, study, modify, and redistribute the Mod
+solely for **personal, educational, research, or other non-commercial purposes**,
+subject to the following conditions:
+
+1. **No Commercial Use**: You may not sell, license, rent, bundle into a paid
+   product or paid service, monetize behind paywalls, or otherwise use this Mod
+   (or derivative works based on it) for direct or indirect commercial gain
+   without prior written permission from the author.
+2. **Attribution & Notice Retention**: Any redistribution of the Mod or
+   derivative works must retain this license notice, the copyright notice above,
+   and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+3. **Share-Alike for Redistributed Modifications**: If you publicly distribute a
+   modified version of this Mod, your modifications must remain non-commercial
+   and clearly state what was changed.
+
+## 2. Game Intellectual Property & Fan-Made Derivative Assets
+
+This Mod is an **unofficial, fan-made third-party modification** for
+*PUKEY GODDESS SHOT TRICK* (*Drunken Goddess Reflux*).
+
+- This repository does **not** include the game executable, game packages, or
+  any standalone copy of the game. A legally purchased copy of the game is
+  required to run the Mod.
+- All rights, title, and ownership in *PUKEY GODDESS SHOT TRICK* — including
+  characters, names, storylines, original art, sprites, audio, voices,
+  localization text, and trademarks — belong exclusively to the original game
+  developers and publishers (Alliance Arts and respective copyright holders).
+- Certain runtime assets bundled in `ue4ss_mod/TipsyGoddessMCP/assets/`
+  (custom cutscenes and UI graphics) and text indexes in `data/` are derivative
+  fan-mod materials shared solely for non-commercial modding. Ownership of all
+  underlying game IP remains solely with the original rightsholders. Upon
+  request from the copyright holders, any disputed derivative assets will be
+  promptly removed.
+
+## 3. No Warranty & Limitation of Liability ("AS IS")
+
+THIS MOD IS PROVIDED **"AS IS"**, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR
+A PARTICULAR PURPOSE, STABILITY, COMPATIBILITY, OR NON-INFRINGEMENT.
+
+YOU USE THIS MOD ENTIRELY AT YOUR OWN RISK. IN NO EVENT SHALL THE AUTHOR OR
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY,
+OR CONSEQUENTIAL DAMAGES — INCLUDING BUT NOT LIMITED TO GAME CRASHES, CORRUPTED
+OR LOST SAVE FILES (`GameData.sav` / `SystemData.sav`), ACCOUNT OR PLATFORM
+RESTRICTIONS, HARDWARE/SOFTWARE ISSUES, OR DATA LOSS — ARISING OUT OF OR IN
+CONNECTION WITH THE USE OR INABILITY TO USE THIS MOD, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGES.
+
+Always back up your own game save files before installing or updating any mod.

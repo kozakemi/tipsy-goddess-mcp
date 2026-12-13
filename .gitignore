@@ -1,0 +1,50 @@
+# Python virtualenvs, bytecode, build & test caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+
+# Local runtime config, IPC, logs, crash dumps & backups
+config.toml
+ipc/
+tmp_ipc/
+save_backups/
+*.sav
+pb_save_guard_dirty.flag
+*.log
+*.tmp
+*.dmp
+*.bak
+*.bak_*
+
+# Local UE4SS dumps (not distributed in the open-source repo)
+docs/reflection/headers/
+docs/reflection/runtime_localization_dump.json
+
+# Match logs and local recordings. The five runtime clips loaded by the mod are release assets.
+match_logs/
+*.mp4
+!ue4ss_mod/TipsyGoddessMCP/assets/kiss-me-polished.mp4
+!ue4ss_mod/TipsyGoddessMCP/assets/hypnosis-success-v8.1.mp4
+!ue4ss_mod/TipsyGoddessMCP/assets/hypnosis-fail-v8.1.mp4
+!ue4ss_mod/TipsyGoddessMCP/assets/hypnosis-idle.mp4
+!ue4ss_mod/TipsyGoddessMCP/assets/pukey-counter.mp4
+*.mkv
+*.mov
+*.flv
+*.avi
+*.webm
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

@@ -1,0 +1,9 @@
+# Normalize text line endings consistently across platforms
+* text=auto eol=lf
+
+# Windows PowerShell scripts use CRLF
+*.ps1 text eol=crlf
+
+# Binary runtime media & image assets
+*.png binary
+*.mp4 binary

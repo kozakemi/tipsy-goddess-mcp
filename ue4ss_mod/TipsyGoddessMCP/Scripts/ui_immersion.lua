@@ -85,6 +85,8 @@ local TITLE_PURE_LABEL = UNIFIED_MENU_LABEL
 local CHAT_HINT_TEXT = "说点什么……"
 local CHAT_KEY_HINT = "F7 切换 · Esc 关闭"
 local CHAT_SEND_LABEL = "发送"
+local CHAT_DEAL_SEND_LABEL = "开价"
+local CHAT_FAB_LABEL = "说"
 local CHAT_COLORS = {
     accent     = { R = 0.93, G = 0.0,  B = 0.35, A = 0.92 },
     surface    = { R = 0.05, G = 0.03, B = 0.08, A = 0.95 },
@@ -96,6 +98,23 @@ local CHAT_COLORS = {
     hint_fg    = { R = 0.72, G = 0.60, B = 0.66, A = 0.85 },
     hyp_bg     = { R = 0.42, G = 0.06, B = 0.46, A = 0.96 },
 }
+local CHAT_FAB_COLORS = {
+    idle_bg  = { R = 0.06, G = 0.03, B = 0.09, A = 0.88 },
+    hover_bg = { R = 0.36, G = 0.05, B = 0.16, A = 0.96 },
+    rim      = { R = 0.93, G = 0.0,  B = 0.35, A = 0.78 },
+    rim_hyp  = { R = 0.62, G = 0.14, B = 0.72, A = 0.90 },
+    fg       = { R = 0.99, G = 0.93, B = 0.95, A = 1.0  },
+}
+local CHAT_FAB_LAYOUT = {
+    anchor = { X = 0.0, Y = 1.0 },
+    align  = { X = 0.0, Y = 1.0 },
+    pos    = { X = 26.0, Y = -22.0 },
+    size   = { X = 44.0, Y = 44.0 },
+}
+local CHAT_FAB_FADE_IN_S = 0.25
+local DEAL_ENTRY_FADE_IN_S = 0.28
+local DEAL_ENTRY_GLOW_S = 1.05
+ui_immersion.CHAT_FAB_LAYOUT = CHAT_FAB_LAYOUT
 -- v2.0 §8 / contract §6.6: the chat-box shortcut is always called exactly this
 local CHAT_HYPNOSIS_SEND_LABEL = "用催眠卡发送"
 -- Approximate canvas width of that pill (click routing in the chat bar; send pill = right-most 86 units)
@@ -377,6 +396,43 @@ local function style_text_block(txt, size, color, text, shadow)
     safe_call(txt, "SetVisibility", 3) -- HitTestInvisible
 end
 
+--- Style a UMG Border as a UE 5.8 RoundedBox (pcall-guarded; falls back to SetBrushColor safely).
+local function apply_round_border_brush(border, radius, outline_width, outline_color, half_height)
+    if not is_valid(border) then
+        return false
+    end
+    pcall(function() border.IsFocusable = false end)
+    local ok = pcall(function()
+        local bg = border.Background
+        if bg == nil then
+            return
+        end
+        bg.DrawAs = 4 -- ESlateBrushDrawType::RoundedBox
+        local os_cfg = bg.OutlineSettings
+        if os_cfg ~= nil then
+            -- ESlateBrushRoundingType: 1 = HalfHeightRadius (circle on square border), 0 = FixedRadius
+            os_cfg.RoundingType = half_height and 1 or 0
+            if os_cfg.CornerRadii ~= nil and radius ~= nil then
+                os_cfg.CornerRadii.X = radius
+                os_cfg.CornerRadii.Y = radius
+                os_cfg.CornerRadii.Z = radius
+                os_cfg.CornerRadii.W = radius
+            end
+            if outline_width ~= nil then
+                os_cfg.Width = outline_width
+            end
+            if outline_color ~= nil and os_cfg.Color ~= nil then
+                os_cfg.Color.SpecifiedColor = outline_color
+                os_cfg.Color.ColorUseRule = 0
+            end
+            os_cfg.bUseBrushTransparency = false
+            bg.OutlineSettings = os_cfg
+        end
+        border.Background = bg
+    end)
+    return ok
+end
+
 function ui_immersion.new(cfg, ipc_client, launcher)
     local self = setmetatable({}, ui_immersion)
     self.cfg = cfg
@@ -399,6 +455,21 @@ function ui_immersion.new(cfg, ipc_client, launcher)
     self.chat_border = nil
     self.chat_target_label = nil
     self.chat_input = nil
+    self.chat_send_label = nil
+    self.chat_fab = nil
+    self.chat_fab_label = nil
+    self._chat_fab_state = { visible = false, hover = false }
+    self._chat_fab_visible = false
+    self._chat_fab_hover = false
+    self._chat_fab_appeared_at = -10.0
+    self._chat_fab_os_consumed = nil
+    self._chat_fab_pc_prev = false
+    self._chat_fab_last_fire = -10.0
+    self._chat_fab_armed_at = 0.0
+    self._chat_fab_bg_key = nil
+    self._chat_fab_rim_hyp = nil
+    self._chat_pc_lmb_prev = false
+    self._chat_last_click_at = -10.0
 
     -- Native Title Screen Menu Option (single unified "模式与纯对战" entry injected into WB_Title_C)
     self.title_wb = nil
@@ -509,6 +580,10 @@ function ui_immersion.new(cfg, ipc_client, launcher)
     self._seat_dropped = {}
     self._cached_main_sub = nil
     self._last_main_sub_scan = -10.0
+    self._cached_search_sub = nil
+    self._last_search_sub_scan = -10.0
+    self._cached_progress_sub = nil
+    self._last_progress_sub_scan = -10.0
     self._cached_dlg_widget = nil
     self._native_dlg_probe_done = false
     self._last_dlg_widget_scan = -10.0
@@ -600,6 +675,73 @@ function ui_immersion:get_cached_main_sub()
     return is_valid(self._cached_main_sub) and self._cached_main_sub or nil
 end
 
+function ui_immersion:get_cached_search_sub(now)
+    if is_valid(self._cached_search_sub) then
+        return self._cached_search_sub
+    end
+    now = now or os.clock()
+    if (now - (self._last_search_sub_scan or -10.0)) < 1.0 then
+        return nil
+    end
+    self._last_search_sub_scan = now
+    self._cached_search_sub = safe_find_first("BCS_SearchModeSubsystem")
+    return is_valid(self._cached_search_sub) and self._cached_search_sub or nil
+end
+
+function ui_immersion:is_in_search_mode(now)
+    local search_sub = self:get_cached_search_sub(now)
+    if not is_valid(search_sub) then
+        return false
+    end
+    local ok_s, in_search = safe_call(search_sub, "IsInGamePhase")
+    return ok_s and in_search == true
+end
+
+--- Live (uncached) 3D bar exploration check for discrete input-mode restore transitions.
+function ui_immersion:is_search_mode_active_live()
+    local search_sub = safe_find_first("BCS_SearchModeSubsystem")
+    if not is_valid(search_sub) then
+        return false
+    end
+    local ok_s, in_search = safe_call(search_sub, "IsInGamePhase")
+    return ok_s and in_search == true
+end
+
+function ui_immersion:get_cached_progress_sub(now)
+    if is_valid(self._cached_progress_sub) then
+        return self._cached_progress_sub
+    end
+    now = now or os.clock()
+    if (now - (self._last_progress_sub_scan or -10.0)) < 1.0 then
+        return nil
+    end
+    self._last_progress_sub_scan = now
+    self._cached_progress_sub = safe_find_first("BCS_PlayerProgressSubsystem")
+    return is_valid(self._cached_progress_sub) and self._cached_progress_sub or nil
+end
+
+function ui_immersion:read_player_coins_optional(now)
+    local prog = self:get_cached_progress_sub(now)
+    if not is_valid(prog) then
+        return nil
+    end
+    local ok_c, coins = safe_call(prog, "GetCoin")
+    if ok_c and tonumber(coins) ~= nil then
+        return math.floor(tonumber(coins))
+    end
+    return nil
+end
+
+--- Keep the main overlay host HitTestInvisible (3) whenever no interactive child (chat bar / round chat button)
+--- is visible, and SelfHitTestInvisible (4) only when one of them is shown so empty screen area never blocks clicks.
+function ui_immersion:sync_overlay_host_visibility()
+    if not is_valid(self.host_widget) then
+        return
+    end
+    local interactive = (self.chat_open == true) or (self._chat_fab_visible == true)
+    self:set_widget_vis(self.host_widget, "overlay_host", interactive and 4 or 3)
+end
+
 --- The title menu and the bar exploration scene are both outside the active drinking game.
 --- "On Title" = the WB_Title_C we already track is in the viewport AND visible, AND the main game is not
 --- in its game phase (guards against a hidden title widget lingering under a cutscene / match).
@@ -666,6 +808,12 @@ function ui_immersion:on_overlay_lost()
     if self.chat_open then
         pcall(function() self:close_chat_input() end)
     end
+    self._chat_fab_visible = false
+    self._chat_fab_hover = false
+    if is_valid(self.chat_fab) then
+        self:set_widget_vis(self.chat_fab, "chat_fab", 1)
+    end
+    self:sync_overlay_host_visibility()
     self.host_widget = nil
     self.root_canvas = nil
     self.fallback_border = nil
@@ -676,6 +824,21 @@ function ui_immersion:on_overlay_lost()
     self.chat_border = nil
     self.chat_target_label = nil
     self.chat_input = nil
+    self.chat_send_label = nil
+    self.chat_fab = nil
+    self.chat_fab_label = nil
+    self._chat_fab_state = { visible = false, hover = false }
+    self._chat_fab_visible = false
+    self._chat_fab_hover = false
+    self._chat_fab_appeared_at = -10.0
+    self._chat_fab_os_consumed = nil
+    self._chat_fab_pc_prev = false
+    self._chat_fab_last_fire = -10.0
+    self._chat_fab_armed_at = 0.0
+    self._chat_fab_bg_key = nil
+    self._chat_fab_rim_hyp = nil
+    self._chat_pc_lmb_prev = false
+    self._chat_last_click_at = -10.0
     self.chat_hint_label = nil
     self.chat_hyp_pill = nil
     self.chat_hyp_label = nil
@@ -690,6 +853,8 @@ function ui_immersion:on_overlay_lost()
     self._cached_pc = nil
     self._cached_dlg_sub = nil
     self._cached_main_sub = nil
+    self._cached_search_sub = nil
+    self._cached_progress_sub = nil
     self._cached_script_sub = nil
     self._cached_dlg_widget = nil
     self._cached_settings_sub = nil
@@ -1037,6 +1202,34 @@ function ui_immersion:ensure_overlay_mounted()
         safe_call(chat_border, "SetVisibility", 1) -- Collapsed
     end
 
+    -- 4. Small round pure-mouse chat button (bottom-left gothic frame corner; Collapsed outside tabletop matches)
+    local chat_fab = construct_umg_object("/Script/UMG.Border", outer)
+    local chat_fab_label = construct_umg_object("/Script/UMG.TextBlock", outer)
+    if is_valid(chat_fab) and is_valid(chat_fab_label) then
+        pcall(function()
+            chat_fab:SetBrushColor(CHAT_FAB_COLORS.idle_bg)
+            chat_fab:SetPadding({ Left = 0.0, Top = 0.0, Right = 0.0, Bottom = 0.0 })
+            chat_fab:SetHorizontalAlignment(2) -- HAlign_Center
+            chat_fab:SetVerticalAlignment(2)   -- VAlign_Center
+            chat_fab.IsFocusable = false
+        end)
+        apply_round_border_brush(chat_fab, CHAT_FAB_LAYOUT.size.Y * 0.5, 1.5, CHAT_FAB_COLORS.rim, true)
+        style_text_block(chat_fab_label, 16, CHAT_FAB_COLORS.fg, CHAT_FAB_LABEL, true)
+        safe_call(chat_fab_label, "SetJustification", 1) -- Center
+        safe_call(chat_fab, "SetContent", chat_fab_label)
+        local ok_fs, fslot = safe_call(canvas, "AddChildToCanvas", chat_fab)
+        if ok_fs and is_valid(fslot) then
+            pcall(function()
+                fslot:SetAnchors({ Minimum = CHAT_FAB_LAYOUT.anchor, Maximum = CHAT_FAB_LAYOUT.anchor })
+                fslot:SetAlignment(CHAT_FAB_LAYOUT.align)
+                fslot:SetPosition(CHAT_FAB_LAYOUT.pos)
+                fslot:SetAutoSize(false)
+                fslot:SetSize(CHAT_FAB_LAYOUT.size)
+            end)
+        end
+        safe_call(chat_fab, "SetVisibility", 1) -- Collapsed until in-match tabletop
+    end
+
     built.fb_border = fb_border
     built.fb_text = fb_text
     built.peek_border = peek_border
@@ -1050,9 +1243,12 @@ function ui_immersion:ensure_overlay_mounted()
     built.chat_border = chat_border
     built.chat_label = chat_label
     built.chat_box = chat_box
+    built.chat_send_label = chat_send_label
     built.chat_hint_label = chat_hint_label
     built.chat_hyp_pill = chat_hyp_pill
     built.chat_hyp_label = chat_hyp_label
+    built.chat_fab = chat_fab
+    built.chat_fab_label = chat_fab_label
     end)
 
     -- Atomic build: only mount and cache after all critical overlay widgets succeed.
@@ -1086,9 +1282,16 @@ function ui_immersion:ensure_overlay_mounted()
     self.chat_border = built.chat_border
     self.chat_target_label = built.chat_label
     self.chat_input = built.chat_box
+    self.chat_send_label = is_valid(built.chat_send_label) and built.chat_send_label or nil
     self.chat_hint_label = is_valid(built.chat_hint_label) and built.chat_hint_label or nil
     self.chat_hyp_pill = is_valid(built.chat_hyp_pill) and built.chat_hyp_pill or nil
     self.chat_hyp_label = is_valid(built.chat_hyp_label) and built.chat_hyp_label or nil
+    self.chat_fab = is_valid(built.chat_fab) and built.chat_fab or nil
+    self.chat_fab_label = is_valid(built.chat_fab_label) and built.chat_fab_label or nil
+    self._chat_fab_visible = false
+    self._chat_fab_hover = false
+    self._chat_fab_bg_key = nil
+    self._chat_fab_rim_hyp = nil
     self._chat_hyp_shown = false
     self.toast_border = is_valid(built.toast_border) and built.toast_border or nil
     self.toast_text = is_valid(built.toast_text) and built.toast_text or nil
@@ -1170,6 +1373,9 @@ function ui_immersion:refresh_chat_chrome()
             hint_text = self:directive_chat_hint_text(mode)
         end
         safe_call(self.chat_input, "SetHintText", make_ftext(hint_text))
+    end
+    if is_valid(self.chat_send_label) then
+        safe_call(self.chat_send_label, "SetText", make_ftext(mode == "deal" and CHAT_DEAL_SEND_LABEL or CHAT_SEND_LABEL))
     end
     self:refresh_chat_hypnosis_pill()
 end
@@ -1782,6 +1988,26 @@ local function widget_is_shown(w)
     return true
 end
 
+function ui_immersion:is_game_menu_open()
+    if self._gm_visible == true then
+        return true
+    end
+    if not is_valid(self._cached_settings_sub) then
+        local now = os.clock()
+        if (now - (self._last_settings_sub_scan or -10.0)) >= 1.0 then
+            self._last_settings_sub_scan = now
+            self._cached_settings_sub = safe_find_first("BCS_UserSettingsSubsystem")
+        end
+    end
+    if is_valid(self._cached_settings_sub) then
+        local ok_o, open = safe_call(self._cached_settings_sub, "IsGameMenuOpen")
+        if ok_o and open == true then
+            return true
+        end
+    end
+    return false
+end
+
 function ui_immersion:find_game_menu_widget()
     if not is_valid(self._cached_settings_sub) then
         self._cached_settings_sub = safe_find_first("BCS_UserSettingsSubsystem")
@@ -2181,10 +2407,11 @@ function ui_immersion:acquire_input_lock(tag, pc, reason_str, max_s, preferred_o
         return false
     end
     -- MaxSeconds safety cap (never 0 = unlimited): a lock leaked by travel/GC self-expires instead of
-    -- freezing native interaction forever.
-    local ok = safe_call(lock_sub, "AcquireLock", owner, make_fname(reason_str), max_s)
+    -- freezing native interaction forever. Store the returned FBCS_InputLockHandle so release_input_lock()
+    -- can still release the lock via ReleaseLock(handle) even if the widget owner becomes invalid across travel.
+    local ok, handle = safe_call(lock_sub, "AcquireLock", owner, make_fname(reason_str), max_s)
     if ok then
-        self._locks[tag] = { owner = owner, reason = reason_str }
+        self._locks[tag] = { owner = owner, reason = reason_str, handle = handle }
         return true
     end
     return false
@@ -2196,16 +2423,25 @@ function ui_immersion:release_input_lock(tag, _pc)
         return
     end
     self._locks[tag] = nil
-    -- Batch C: release strictly by the original owner; NEVER fall back to a substitute owner (e.g. pc
-    -- or a recreated host_widget), which could release unrelated native locks.
-    if not is_valid(entry.owner) then
-        self:log_throttled("lock_stale_" .. tostring(tag),
-            "Skipped ReleaseLocksByOwner for '" .. tostring(tag) .. "': original owner already invalid", 2.0)
+    local lock_sub = safe_find_first("BCS_InputLockSubsystem")
+    if not is_valid(lock_sub) then
         return
     end
-    local lock_sub = safe_find_first("BCS_InputLockSubsystem")
-    if is_valid(lock_sub) then
-        safe_call(lock_sub, "ReleaseLocksByOwner", entry.owner, make_fname(entry.reason))
+    local released_by_handle = false
+    if entry.handle ~= nil then
+        local ok_h, res_h = safe_call(lock_sub, "ReleaseLock", entry.handle)
+        if ok_h and res_h ~= false then
+            released_by_handle = true
+        end
+    end
+    -- Owner-scoped release fallback (never substitute pc or a foreign host when original owner is invalid).
+    if is_valid(entry.owner) then
+        if not released_by_handle then
+            safe_call(lock_sub, "ReleaseLocksByOwner", entry.owner, make_fname(entry.reason))
+        end
+    elseif not released_by_handle then
+        self:log_throttled("lock_stale_" .. tostring(tag),
+            "Skipped ReleaseLocksByOwner for '" .. tostring(tag) .. "': original owner already invalid", 2.0)
     end
 end
 
@@ -2335,15 +2571,17 @@ function ui_immersion:modal_input_release(key)
     local pc = get_player_controller()
     self:release_input_lock("modal", pc)
     local pre = self._modal_pre_cursor_visible
+    local in_search = (not self:is_game_menu_open()) and self:is_search_mode_active_live()
     if is_valid(pc) then
-        if self._modal_keep_input then
+        if self._modal_keep_input and not in_search then
             -- The native menu owns the input mode: only put the cursor back the way it was
             pcall(function() pc.bShowMouseCursor = (pre ~= false) end)
         else
             local wbl = safe_static_find("/Script/UMG.Default__WidgetBlueprintLibrary")
             if is_valid(wbl) then
-                if pre == false then
-                    -- Scene was cursor-less (story / first-person exploration): give input back to the game only
+                if in_search or pre == false then
+                    -- 3D bar exploration (or cursor-less scene): always restore GameOnly + hidden cursor
+                    -- so stale pre_cursor_visible never breaks 'E' interact in the 3D bar.
                     safe_call(wbl, "SetInputMode_GameOnly", pc, false)
                     pcall(function() pc.bShowMouseCursor = false end)
                 else
@@ -3606,7 +3844,13 @@ function ui_immersion:_open_chat_input_impl()
             self.player_line.visible = false
         end
     end
-    safe_call(self.host_widget, "SetVisibility", 4) -- Only the open chat accepts input
+    -- Auto-hide the small round chat button while the chat bar is open
+    self._chat_fab_visible = false
+    self._chat_fab_hover = false
+    if is_valid(self.chat_fab) then
+        self:set_widget_vis(self.chat_fab, "chat_fab", 1)
+    end
+    self:set_widget_vis(self.host_widget, "overlay_host", 4) -- Only the open chat accepts input
     safe_call(self.chat_border, "SetVisibility", 0) -- Visible
 
     -- Remember the pre-chat cursor state so close_chat_input can restore the scene's own input mode
@@ -3632,6 +3876,8 @@ function ui_immersion:_open_chat_input_impl()
     self.chat_opened_at = os.clock()
     self.chat_focus_retries = 0
     self._chat_lmb_at = self._os_lmb_down_at or 0
+    self._chat_pc_lmb_prev = true
+    self._chat_last_click_at = self.chat_opened_at
     self._chat_enter_pending = nil
     self._chat_last_text = ""
     self._chat_last_text_change_at = self.chat_opened_at
@@ -3647,7 +3893,6 @@ function ui_immersion:close_chat_input(opts)
     end
     if is_valid(self.chat_border) then
         safe_call(self.chat_border, "SetVisibility", 1) -- Collapsed
-        safe_call(self.host_widget, "SetVisibility", 3)
     end
 
     local was_open = self.chat_open or self.input_lock_active
@@ -3668,8 +3913,10 @@ function ui_immersion:close_chat_input(opts)
 
     local wbl = safe_static_find("/Script/UMG.Default__WidgetBlueprintLibrary")
     if was_open and is_valid(wbl) and is_valid(pc) then
-        if self._pre_chat_cursor_visible == false then
-            -- Scene was cursor-less (story / first-person exploration): give input back to the game only
+        local in_search = (not self:is_game_menu_open()) and self:is_search_mode_active_live()
+        if in_search or self._pre_chat_cursor_visible == false then
+            -- 3D bar exploration (or cursor-less scene): always restore GameOnly + hidden cursor
+            -- so stale pre_cursor_visible never breaks 'E' interact in the 3D bar.
             safe_call(wbl, "SetInputMode_GameOnly", pc, false)
             pcall(function() pc.bShowMouseCursor = false end)
         else
@@ -3698,6 +3945,11 @@ function ui_immersion:close_chat_input(opts)
     self._chat_last_text = ""
     self._chat_last_text_change_at = 0
     self._chat_last_refocus_at = 0
+    -- Arm the small round chat button briefly so an outside-click over its corner never reopens chat
+    self._chat_fab_os_consumed = self._os_lmb_down_at
+    self._chat_fab_pc_prev = true
+    self._chat_fab_armed_at = os.clock() + 0.20
+    self:sync_overlay_host_visibility()
 
     -- Leaving deal input restores the plain chat chrome.
     local prev_mode = self.chat_mode or "chat"
@@ -3862,6 +4114,8 @@ function ui_immersion:tick_game_thread()
     self:run_guarded("native_probe", self.probe_native_dialogue_widget, now)
     -- Directive layer (催眠手牌 / 弃牌 / 判定演出 / 催眠选项 / 敢留印记 / 交易条 / 加浓保底)
     self:run_guarded("directives_ui", self.tick_directives_ui, now)
+    -- Small round pure-mouse chat button (tabletop only; hidden in 3D bar / cutscenes / modals / open chat)
+    self:run_guarded("chat_fab", self.tick_chat_fab, now)
 
     -- Chat lifecycle while open: explicit Enter (with 60ms IME-delta guard), Send button click,
     -- left target-pill click, click-outside auto-close, and gentle sticky focus (NEVER auto-cancel on focus wobble!).
@@ -3881,8 +4135,15 @@ function ui_immersion:tick_game_thread()
 
         -- Clicking outside the chat bar immediately closes it; clicking left pill cycles target; clicking right pill sends!
         local lmb_at = self._os_lmb_down_at or 0
-        if lmb_at > (self._chat_lmb_at or 0) and elapsed >= 0.12 then
+        local os_click = lmb_at > (self._chat_lmb_at or 0)
+        if os_click then
             self._chat_lmb_at = lmb_at
+        end
+        local pc_down = self:get_lmb_active()
+        local pc_click = pc_down and not self._chat_pc_lmb_prev
+        self._chat_pc_lmb_prev = pc_down
+        if (os_click or pc_click) and elapsed >= 0.12 and (now - (self._chat_last_click_at or -10.0)) >= 0.08 then
+            self._chat_last_click_at = now
             local cw, ch = self:get_canvas_size(now)
             local wll, pc = self:get_wll(), self:get_cached_pc()
             local mx, my = nil, nil
@@ -3893,10 +4154,12 @@ function ui_immersion:tick_game_thread()
             local chat_rect = modal.layout_rect({ layout = CHAT_BAR_LAYOUT }, cw, ch)
             if chat_rect ~= nil and mx ~= nil and my ~= nil then
                 if not rect_has(chat_rect, mx, my) then
-                    -- v2.0: the deal strip's 价格 / 类型 buttons live just above the bar while composing a deal
+                    -- v2.0: the deal strip's 价格 / 类型 / 取消 buttons live just above the bar while composing a deal
                     if self.chat_mode ~= "chat" and self:directive_chat_side_click(mx, my, now) then
-                        safe_call(self.chat_input, "SetKeyboardFocus")
-                        self._chat_last_refocus_at = now
+                        if self.chat_open and is_valid(self.chat_input) then
+                            safe_call(self.chat_input, "SetKeyboardFocus")
+                            self._chat_last_refocus_at = now
+                        end
                         return
                     end
                     self:log("Closed trash-talk chat input on outside click.")
@@ -4119,6 +4382,139 @@ function ui_immersion:is_tabletop_interactive_phase()
         return true
     end
     return false
+end
+
+local CHAT_FAB_BLOCKED_PHASES = {
+    idle = true,
+    title = true,
+    bar = true,
+    cutscene = true,
+    match_over = true,
+}
+
+--- Pure-mouse round chat button visibility: shown ONLY on interactive tabletop screens during an AI match;
+--- completely hidden in 3D bar exploration, Title, Native mode, cutscenes, menus/modals, and while chat is open.
+function ui_immersion:compute_chat_fab_state(now)
+    if not self.in_match_ui then
+        return { visible = false }
+    end
+    if self.ipc == nil or self.ipc:get_goddess_mode() == "off" then
+        return { visible = false }
+    end
+    if self.chat_open == true then
+        return { visible = false }
+    end
+    if self:is_on_title_screen() or self:is_in_search_mode(now) then
+        return { visible = false }
+    end
+    if self:is_any_modal_open() or self:is_any_page_open() or pure_battle_panel_open()
+        or self:is_game_menu_open() then
+        return { visible = false }
+    end
+    if self:is_directive_movie_active() or self:is_hypnosis_roll_active() then
+        return { visible = false }
+    end
+    if (self._dir_panel and self._dir_panel.open) or self._dir_point ~= nil then
+        return { visible = false }
+    end
+    if self:is_hand_check_open() or self._ro_hand_check_open == true then
+        return { visible = false }
+    end
+    if self.executor and self.executor.native_discard ~= nil then
+        return { visible = false }
+    end
+    local phase = (self.executor and self.executor.phase) or (self._dir_view and self._dir_view.phase) or nil
+    if phase ~= nil then
+        local ps = tostring(phase)
+        if CHAT_FAB_BLOCKED_PHASES[ps] then
+            return { visible = false }
+        end
+        if (not TABLETOP_INTERACTIVE_PHASES[ps]) and ps ~= "goddess_shuffle_window" then
+            if self:is_native_script_running() then
+                return { visible = false }
+            end
+        end
+    elseif self:is_native_script_running() then
+        return { visible = false }
+    end
+    local hyp_ready = (self._dir_slot_state and self._dir_slot_state.playable == true
+        and not self._dir_slot_state.pending_choice
+        and not (self.ipc and self.ipc:is_seat_mcp_active("player"))) == true
+    return { visible = true, hyp_ready = hyp_ready }
+end
+
+--- Drive the small round pure-mouse chat button (fade-in, hover tint, OS/PC LMB click -> open_chat_input).
+function ui_immersion:tick_chat_fab(now)
+    now = now or os.clock()
+    local st = self:compute_chat_fab_state(now)
+    local show = st.visible == true and is_valid(self.chat_fab)
+    local was_visible = self._chat_fab_visible == true
+    self._chat_fab_visible = show
+    self._chat_fab_state = { visible = show, hover = false, hyp_ready = st.hyp_ready == true }
+    self:sync_overlay_host_visibility()
+
+    if not show then
+        self._chat_fab_hover = false
+        if is_valid(self.chat_fab) then
+            self:set_widget_vis(self.chat_fab, "chat_fab", 1)
+        end
+        self._chat_fab_os_consumed = self._os_lmb_down_at
+        self._chat_fab_pc_prev = self:get_lmb_active()
+        return
+    end
+
+    if not was_visible then
+        self._chat_fab_appeared_at = now
+        self._chat_fab_os_consumed = self._os_lmb_down_at
+        self._chat_fab_pc_prev = self:get_lmb_active()
+    end
+    if not self._os_mouse_bound then
+        self:ensure_os_mouse_bind()
+    end
+
+    local cw, ch = self:get_canvas_size(now)
+    local mx, my = self:get_mouse_canvas()
+    local rect = modal.layout_rect({ layout = CHAT_FAB_LAYOUT }, cw, ch)
+    local hovered = rect_has(rect, mx, my)
+    self._chat_fab_hover = hovered
+    self._chat_fab_state.hover = hovered
+
+    local bg_key = hovered and "hover" or "idle"
+    if self._chat_fab_bg_key ~= bg_key then
+        self._chat_fab_bg_key = bg_key
+        safe_call(self.chat_fab, "SetBrushColor", hovered and CHAT_FAB_COLORS.hover_bg or CHAT_FAB_COLORS.idle_bg)
+    end
+    local rim_hyp = st.hyp_ready == true
+    if self._chat_fab_rim_hyp ~= rim_hyp then
+        self._chat_fab_rim_hyp = rim_hyp
+        apply_round_border_brush(self.chat_fab, CHAT_FAB_LAYOUT.size.Y * 0.5, 1.5,
+            rim_hyp and CHAT_FAB_COLORS.rim_hyp or CHAT_FAB_COLORS.rim, true)
+    end
+
+    local age = math.max(0.0, now - (self._chat_fab_appeared_at or now))
+    local fade = clamp(age / CHAT_FAB_FADE_IN_S, 0.0, 1.0)
+    local target_op = hovered and 1.0 or (0.82 * fade)
+    self:set_widget_opacity(self.chat_fab, "chat_fab", target_op)
+    self:set_widget_vis(self.chat_fab, "chat_fab", 0) -- Visible: absorbs clicks on its small circle
+
+    local os_edge = false
+    local os_at = self._os_lmb_down_at
+    if os_at ~= nil and os_at ~= self._chat_fab_os_consumed then
+        self._chat_fab_os_consumed = os_at
+        local click_age = now - os_at
+        os_edge = click_age >= -0.05 and click_age <= OS_CLICK_WINDOW_S
+    end
+    local pc_down = self:get_lmb_active()
+    local pc_edge = pc_down and not self._chat_fab_pc_prev
+    self._chat_fab_pc_prev = pc_down
+
+    if (os_edge or pc_edge) and hovered and now >= (self._chat_fab_armed_at or 0.0)
+        and (now - (self._chat_fab_last_fire or -10.0)) >= 0.25 then
+        self._chat_fab_last_fire = now
+        self._dir_os_consumed = self._os_lmb_down_at
+        self._dir_pc_prev = true
+        self:open_chat_input()
+    end
 end
 
 function ui_immersion:is_native_dialogue_busy()
@@ -4916,6 +5312,7 @@ function ui_immersion:init_directive_ui_state()
     self._dir_overlays = nil
     self._dir_strip = { visible = false }
     self._dir_deal_entry = { visible = false }
+    self._deal_entry_anim = { shown = false, kind = nil, appeared_at = -10.0 }
     -- Independent HandCheck binding (UBCS_StatusCheckSubsystem / UBCS_HandCheckWidget) + read-only fallback
     self._cached_status_sub = nil
     self._last_status_sub_scan = -10.0
@@ -5129,23 +5526,55 @@ function ui_immersion:compute_effect_panel_entries(view)
     return out
 end
 
---- Deal entry (B / 交易 button): { visible, enabled, label }
+--- Deal entry (B / 交易 button): { visible, enabled, kind, remaining, max_per_match, label }
 function ui_immersion:compute_deal_entry_state(view)
-    if type(view) ~= "table" or view.enabled == false then
+    if type(view) ~= "table" or view.enabled == false or view.goddess_is_mcp == false or view.mode == "native" then
         return { visible = false }
     end
     local deal_cfg = self:dir_cfg().deal
     if not deal_cfg or not deal_cfg.enabled then
         return { visible = false }
     end
-    if view.deal_enabled == false or (view.phase ~= "player_turn" and not view.can_buy_no_peek)
-        or self.ipc:is_seat_mcp_active("player")
-        or (view.deals_this_deal or 0) >= deal_cfg.max_offers_per_deal
-        or (view.deals_accepted_this_match or 0) >= deal_cfg.max_accepted_per_match then
+    if view.deal_enabled == false
+        or (self.ipc and self.ipc:is_seat_mcp_active("player"))
+        or tbl(view.pending_deal) ~= nil then
         return { visible = false }
     end
+    local dare = tbl(view.dare)
+    if dare ~= nil and dare.status == "awaiting_push" then
+        return { visible = false }
+    end
+    local is_no_peek = (view.can_buy_no_peek == true) and (view.phase == "player_choose_drinks")
+    local is_turn_deal = (view.phase == "player_turn")
+    if not (is_no_peek or is_turn_deal) then
+        return { visible = false }
+    end
+    local max_per_deal = math.max(1, math.floor(num(deal_cfg.max_offers_per_deal) or 1))
+    local max_per_match = math.max(1, math.floor(num(deal_cfg.max_accepted_per_match) or 2))
+    local offers_this_deal = math.max(0, math.floor(num(view.deals_this_deal) or 0))
+    local accepted_this_match = math.max(0, math.floor(num(view.deals_accepted_this_match) or 0))
+    if offers_this_deal >= max_per_deal or accepted_this_match >= max_per_match then
+        return { visible = false }
+    end
+    local coins = num(view.player_coins)
+    if coins == nil then
+        coins = self:read_player_coins_optional()
+    end
+    if coins ~= nil and coins < self:dir_min_price() then
+        return { visible = false }
+    end
+    local remaining = math.max(0, max_per_match - accepted_this_match)
     local key = self:dir_hotkey_name("deal")
-    return { visible = true, enabled = true, label = (view.can_buy_no_peek and "不许偷看" or "吧台交易") .. (key and (" · " .. key) or "") }
+    local title = is_no_peek and "买闭眼" or "吧台交易"
+    local label = title .. string.format(" · 余%d", remaining) .. (key and (" · " .. key) or "")
+    return {
+        visible = true,
+        enabled = true,
+        kind = is_no_peek and "no_peek" or "table",
+        remaining = remaining,
+        max_per_match = max_per_match,
+        label = label,
+    }
 end
 
 function ui_immersion:deal_compose_text()
@@ -5592,6 +6021,7 @@ function ui_immersion:on_directive_layer_lost()
     self._dir_panel.open = false
     self._dir_point = nil
     self._dir_hover = nil
+    self._deal_entry_anim = { shown = false, kind = nil, appeared_at = -10.0 }
     self._dl = nil
     self._hyp_asset = nil
     self._hyp_draw = nil
@@ -5672,11 +6102,38 @@ function ui_immersion:build_directive_layer(dl)
         end
         return dl_box(dl, id, label, 19, DIR_COLORS.ink, DIR_COLORS.text, layout)
     end
-    e.deal_btn = choice("deal_btn", "吧台交易", { anchor = { X = 0.98, Y = 0.97 },
-        align = { X = 0.5, Y = 0.5 }, pos = { X = -120, Y = -24 }, size = { X = 238, Y = 50 } })
+    local deal_btn_layout = { anchor = { X = 0.98, Y = 0.97 },
+        align = { X = 0.5, Y = 0.5 }, pos = { X = -128, Y = -24 }, size = { X = 256, Y = 50 } }
+    local deal_glow_layout = { anchor = { X = 0.98, Y = 0.97 },
+        align = { X = 0.5, Y = 0.5 }, pos = { X = -128, Y = -24 }, size = { X = 266, Y = 60 } }
+    local glow_border = construct_umg_object("/Script/UMG.Border", dl.outer)
+    if is_valid(glow_border) then
+        pcall(function()
+            glow_border:SetBrushColor({ R = 0.93, G = 0.0, B = 0.35, A = 0.22 })
+            glow_border:SetPadding({ Left = 0, Top = 0, Right = 0, Bottom = 0 })
+            glow_border.IsFocusable = false
+        end)
+        apply_round_border_brush(glow_border, 10.0, 2.0, DIR_COLORS.pink, false)
+        local gslot = place_on_canvas(dl.canvas, glow_border, deal_glow_layout)
+        safe_call(glow_border, "SetVisibility", 1)
+        e.deal_btn_glow = { id = "deal_btn_glow", w = glow_border, bar = glow_border, slot = gslot, layout = deal_glow_layout }
+    end
+    e.deal_btn = choice("deal_btn", "吧台交易", deal_btn_layout)
     local function bill(x, y, width, height)
         return { anchor = { X = 0.5, Y = 0.72 }, align = { X = 0.5, Y = 0.5 },
             pos = { X = x, Y = y }, size = width and { X = width, Y = height } or nil }
+    end
+    -- Transparent hit-blocker behind the deal bill so clicks never penetrate to glasses or trick cards underneath
+    local bill_blocker = construct_umg_object("/Script/UMG.Border", dl.outer)
+    if is_valid(bill_blocker) then
+        pcall(function()
+            bill_blocker:SetBrushColor(DIR_COLORS.clear)
+            bill_blocker:SetPadding({ Left = 0, Top = 0, Right = 0, Bottom = 0 })
+            bill_blocker.IsFocusable = false
+        end)
+        local bslot = place_on_canvas(dl.canvas, bill_blocker, bill(0, 0, 984, 234))
+        safe_call(bill_blocker, "SetVisibility", 1)
+        e.bill_blocker = { id = "bill_blocker", w = bill_blocker, hit = bill_blocker, slot = bslot, layout = bill(0, 0, 984, 234) }
     end
     local common = safe_static_find("/Game/Bacchus/Art/UI/Common/WB_CommonDialogue.WB_CommonDialogue_C")
     if is_valid(common) then
@@ -5694,9 +6151,14 @@ function ui_immersion:build_directive_layer(dl)
     e.bill_clock = dl_text(dl, "", 17, DIR_COLORS.text, bill(360, -86))
     e.bill_price = dl_text(dl, "", 20, DIR_COLORS.text, bill(-192, 82))
     e.bill_status = dl_text(dl, "", 19, DIR_COLORS.card_fg, bill(176, 82))
-    e.deal_minus = choice("deal_minus", "− 10", bill(-364, 18, 136, 48))
-    e.deal_plus = choice("deal_plus", "+ 10", bill(364, 18, 136, 48))
-    e.deal_kind = choice("deal_kind", "", bill(176, 77, 236, 48))
+    e.deal_minus50 = choice("deal_minus50", "− 50", bill(-384, 16, 104, 46))
+    e.deal_minus = choice("deal_minus", "− 10", bill(-266, 16, 104, 46))
+    e.deal_plus = choice("deal_plus", "+ 10", bill(266, 16, 104, 46))
+    e.deal_plus50 = choice("deal_plus50", "+ 50", bill(384, 16, 104, 46))
+    e.deal_kind_dialogue = choice("deal_kind_dialogue", "买台词", bill(-116, 77, 206, 48))
+    e.deal_kind_dare = choice("deal_kind_dare", "逼推杯", bill(116, 77, 206, 48))
+    e.deal_kind = e.deal_kind_dare
+    e.deal_cancel = choice("deal_cancel", "取消", bill(346, 77, 132, 48))
     e.deal_yes = choice("deal_yes", "成交   Enter", bill(78, 77, 182, 48))
     e.deal_no = choice("deal_no", "算了   Esc", bill(280, 77, 182, 48))
     e.floor_delta = dl_text(dl, "", 25, DIR_COLORS.floor_fg, abs_layout(nil, nil, 0.5, 0.5))
@@ -5991,6 +6453,12 @@ function ui_immersion:reset_for_scene_change(reason)
     if self.chat_open then
         pcall(function() self:close_chat_input() end)
     end
+    self._chat_fab_visible = false
+    self._chat_fab_hover = false
+    if is_valid(self.chat_fab) then
+        self:set_widget_vis(self.chat_fab, "chat_fab", 1)
+    end
+    self:sync_overlay_host_visibility()
     if self.page_open then
         pcall(function() self:close_ai_settings_page() end)
     end
@@ -6733,7 +7201,13 @@ function ui_immersion:open_deal_bar()
         return false
     end
     if not self:compute_deal_entry_state(view).visible then
-        local msg = view.phase == "player_choose_drinks" and not view.can_buy_no_peek and "本桌无需买她闭眼，出牌时可谈其他交易"
+        local coins = num(view.player_coins)
+        if coins == nil then
+            coins = self:read_player_coins_optional()
+        end
+        local minp = self:dir_min_price()
+        local msg = (coins ~= nil and coins < minp) and string.format("硬币不足（至少需要 %d 币）", minp)
+            or view.phase == "player_choose_drinks" and not view.can_buy_no_peek and "本桌无需买她闭眼，出牌时可谈其他交易"
             or (view.phase ~= "player_turn" and not view.can_buy_no_peek) and "轮到你出牌时，才能和梵交易"
             or view.deal_enabled == false and "这局没有开启交易"
             or (view.deals_this_deal or 0) > 0 and "这桌已经开过价了"
@@ -6783,6 +7257,10 @@ function ui_immersion:set_deal_kind(kind)
     if kind == "dialogue" or (kind == "dare" and view and view.can_buy_dare) then
         self._deal.kind = kind
         self:refresh_chat_chrome()
+        if self._dl ~= nil and self:is_deal_composing() and view ~= nil then
+            self._dir_strip = self:compute_deal_strip(view)
+            self:render_deal_bill(view, os.clock())
+        end
     end
     return self._deal.kind
 end
@@ -6790,6 +7268,13 @@ end
 function ui_immersion:set_deal_price(price)
     local p = math.floor(tonumber(price) or 0)
     self._deal.price = clamp(p, self:dir_min_price(), 99999)
+    if self._dl ~= nil and self:is_deal_composing() then
+        local view = self:get_directives_view(false)
+        if view ~= nil then
+            self._dir_strip = self:compute_deal_strip(view)
+            self:render_deal_bill(view, os.clock())
+        end
+    end
     return self._deal.price
 end
 
@@ -6994,7 +7479,7 @@ end
 
 function ui_immersion:directive_chat_key_hint(mode)
     if mode == "deal" then
-        return "开头写数字可改价 · Enter 开价 · Esc 算了"
+        return "点上方调价 · Enter 开价 · Esc 取消"
     end
 end
 
@@ -7050,18 +7535,27 @@ function ui_immersion:on_directive_chat_closed(prev_mode)
     end
 end
 
---- While composing a deal, clicks on the strip's -10 / +10 / 类型 buttons must not close the line.
+--- While composing a deal, clicks on the bill's price / kind / cancel buttons (or bill area) must not pass through.
 function ui_immersion:directive_chat_side_click(mx, my, now)
     if self.chat_mode ~= "deal" or self._dl == nil then
         return false
     end
     local cw, ch = self:get_canvas_size(now or os.clock())
     local e = self._dl.e
-    for _, b in ipairs({ e.deal_minus, e.deal_plus, e.deal_kind }) do
+    local buttons = {
+        e.deal_minus50, e.deal_minus, e.deal_plus, e.deal_plus50,
+        e.deal_kind_dialogue, e.deal_kind_dare, e.deal_cancel,
+    }
+    for i = 1, #buttons do
+        local b = buttons[i]
         if b ~= nil and b.vis ~= 1 and rect_has(modal.layout_rect(b, cw, ch), mx, my) then
             self:on_directive_clicked(b.id)
             return true
         end
+    end
+    if e.bill_blocker ~= nil and e.bill_blocker.vis ~= 1
+        and rect_has(modal.layout_rect(e.bill_blocker, cw, ch), mx, my) then
+        return true
     end
     return false
 end
@@ -7080,14 +7574,36 @@ function ui_immersion:on_directive_clicked(id)
         return self:open_deal_bar()
     elseif id == "deal_yes" or id == "deal_no" then
         return self:respond_deal_counter(id == "deal_yes")
+    elseif id == "deal_minus50" then
+        self:adjust_deal_price(-50)
+        return true
     elseif id == "deal_minus" then
         self:adjust_deal_price(-10)
         return true
     elseif id == "deal_plus" then
         self:adjust_deal_price(10)
         return true
+    elseif id == "deal_plus50" then
+        self:adjust_deal_price(50)
+        return true
+    elseif id == "deal_kind_dialogue" then
+        self:set_deal_kind("dialogue")
+        return true
+    elseif id == "deal_kind_dare" then
+        local view = self:get_directives_view(false)
+        if view and view.can_buy_dare then
+            self:set_deal_kind("dare")
+        else
+            local msg = (view and view.mode == "hell") and "当前无法逼推杯（本阶段次数已用完或杯面未定）"
+                or "当前模式仅支持买台词"
+            self:show_system_toast(deal_safe(msg), "info")
+        end
+        return true
     elseif id == "deal_kind" then
         self:toggle_deal_kind()
+        return true
+    elseif id == "deal_cancel" then
+        self:close_chat_input()
         return true
     elseif id:sub(1, 7) == "effect:" then
         return self:choose_hypnosis_effect_from_panel(id:sub(8))
@@ -8869,8 +9385,14 @@ function ui_immersion:hide_directive_layer()
         return
     end
     local e = dl.e
-    for _, key in ipairs({ "bill", "offer_amount", "force_txt", "stamp_cover", "stamp_img", "first_wait",
-        "tip", "kiss_warning", "deal_btn", "strip_bg", "strip", "deal_minus", "deal_plus", "deal_kind",
+    if self._deal_entry_anim then
+        self._deal_entry_anim.shown = false
+        self._deal_entry_anim.kind = nil
+    end
+    for _, key in ipairs({ "bill_blocker", "bill", "offer_amount", "force_txt", "stamp_cover", "stamp_img", "first_wait",
+        "tip", "kiss_warning", "deal_btn_glow", "deal_btn", "strip_bg", "strip",
+        "deal_minus50", "deal_minus", "deal_plus", "deal_plus50",
+        "deal_kind_dialogue", "deal_kind_dare", "deal_cancel",
         "bill_title", "bill_clock", "bill_status", "bill_price", "deal_yes", "deal_no", "floor_delta",
         "point_hint", "choice_frame", "roll_text", "roll_sub", "hc_bg", "hc_card", "hc_back" }) do
         self:dl_vis(e[key], 1)
@@ -8954,12 +9476,21 @@ function ui_immersion:tick_directives_ui(now)
     self:tick_hypnosis_hand(view)
 end
 
-local function style_deal_button(self, button, selected)
+local function style_deal_button(self, button, selected, opts)
     if button == nil then return end
+    local disabled = type(opts) == "table" and opts.disabled == true
+    local active = type(opts) == "table" and opts.active == true
+    local highlight = (not disabled) and (selected == true or active)
     if not button.native then
         if is_valid(button.bar) then
-            self:dl_set_bg(button, selected and DIR_COLORS.crimson or DIR_COLORS.ink)
+            local bg = disabled and DIR_COLORS.btn_off
+                or active and DIR_COLORS.pink
+                or selected and DIR_COLORS.crimson
+                or DIR_COLORS.ink
+            self:dl_set_bg(button, bg)
+            self:dl_set_fg(button, disabled and DIR_COLORS.text_off or DIR_COLORS.text)
         end
+        self:dl_set_opacity(button, disabled and 0.42 or 1.0)
         return
     end
     -- Batch C crash hardening: validate UObjects, verify parent ownership, keep native button
@@ -8974,9 +9505,14 @@ local function style_deal_button(self, button, selected)
             return
         end
     end
-    if button.selected == selected then return end
-    button.selected = selected
-    if selected then
+    if disabled then
+        self:dl_set_opacity(button, 0.38)
+    elseif opts ~= nil then
+        self:dl_set_opacity(button, 1.0)
+    end
+    if button.selected == highlight then return end
+    button.selected = highlight
+    if highlight then
         safe_call(button.w, "SwitchButtonStyle", 2, false)
     else
         local nav_btn = safe_prop(button.w, "NavButton", nil)
@@ -8987,7 +9523,7 @@ local function style_deal_button(self, button, selected)
             safe_call(button.w, "SwitchButtonStyle", 0, false)
         end
     end
-    safe_call(button.w, selected and "SwitchTextColorToNavigated" or "SwitchTextColorToDefault")
+    safe_call(button.w, highlight and "SwitchTextColorToNavigated" or "SwitchTextColorToDefault")
 end
 
 function ui_immersion:render_deal_bill(view, now)
@@ -8995,11 +9531,19 @@ function ui_immersion:render_deal_bill(view, now)
     local show = st.visible and not self:is_any_page_open() and not self._dir_panel.open and not self._dir_point
         and not self:is_directive_movie_active() and (view.phase == "player_turn" or view.phase == "player_choose_drinks")
     local compose = show and st.stage == "compose"
-    local switch = compose and view.can_buy_dare
+    local is_no_peek = compose and (self._deal.kind == "no_peek" or view.can_buy_no_peek == true)
+    if compose and not is_no_peek and self._deal.kind == "dare" and not view.can_buy_dare then
+        self._deal.kind = "dialogue"
+        self:refresh_chat_chrome()
+    end
+    local show_kind_dialogue = compose and not is_no_peek
+    local dare_enabled = show_kind_dialogue and view.can_buy_dare == true
+    local show_kind_dare = show_kind_dialogue and (dare_enabled or view.mode == "hell")
     self:mask_deal_hand(show and (compose or self.ipc:is_seat_mcp_active("player")))
     local ability = self.executor.active_abilities and self.executor.active_abilities.select_trick_card
     local description = show and safe_prop(safe_prop(ability, "WB Cards", nil), "WB_CommonDialogue", nil)
     self:mask_deal_description(description)
+    self:dl_vis(e.bill_blocker, show and 0 or 1)
     if e.bill then
         local widget = e.bill.w
         if show and (e.bill.title ~= st.title or e.bill.line ~= st.text) then
@@ -9009,7 +9553,7 @@ function ui_immersion:render_deal_bill(view, now)
             safe_call(safe_prop(widget, "WidgetSwitcher_Bottom", nil), "SetVisibility", 2)
             if not e.offer_amount then
                 e.offer_amount = dl_text(self._dl, "", 24, DIR_COLORS.text, {
-                    anchor = { X = 0.5, Y = 0.72 }, align = { X = 0.5, Y = 0.5 }, pos = { X = 0, Y = 18 } })
+                    anchor = { X = 0.5, Y = 0.72 }, align = { X = 0.5, Y = 0.5 }, pos = { X = 0, Y = 16 } })
             end
         end
         local opening = show and e.bill.vis ~= 3
@@ -9023,11 +9567,16 @@ function ui_immersion:render_deal_bill(view, now)
         end
     end
     self:dl_vis(e.bill_clock, (show and st.clock) and 3 or 1)
-    self:dl_vis(e.bill_price, show and 3 or 1)
+    self:dl_vis(e.bill_price, (show and (not compose or is_no_peek)) and 3 or 1)
     self:dl_vis(e.bill_status, (show and not compose and not st.controls) and 3 or 1)
-    self:dl_vis(e.deal_kind, switch and 3 or 1)
-    self:dl_vis(e.deal_minus, compose and 3 or 1)
-    self:dl_vis(e.deal_plus, compose and 3 or 1)
+    -- All interactive deal buttons use Visible (0) while shown so mouse clicks never penetrate to glasses/cards
+    self:dl_vis(e.deal_minus50, compose and 0 or 1)
+    self:dl_vis(e.deal_minus, compose and 0 or 1)
+    self:dl_vis(e.deal_plus, compose and 0 or 1)
+    self:dl_vis(e.deal_plus50, compose and 0 or 1)
+    self:dl_vis(e.deal_kind_dialogue, show_kind_dialogue and 0 or 1)
+    self:dl_vis(e.deal_kind_dare, show_kind_dare and 0 or 1)
+    self:dl_vis(e.deal_cancel, compose and 0 or 1)
     self:dl_vis(e.deal_yes, (show and st.controls) and 0 or 1)
     self:dl_vis(e.deal_no, (show and st.controls) and 0 or 1)
     if not show then return end
@@ -9036,18 +9585,36 @@ function ui_immersion:render_deal_bill(view, now)
     self:dl_set_text(e.strip, st.text)
     self:dl_set_text(e.bill_price, compose and st.status or st.price)
     self:dl_set_text(e.bill_status, st.status)
-    self:dl_set_pos(e.bill_price, (compose and not switch) and 0 or -192, 82)
-    if switch then
-        self:dl_set_text(e.deal_kind, self._deal.kind == "dare" and "换成买台词" or "换成推杯对赌")
+    self:dl_set_pos(e.bill_price, is_no_peek and -60 or -192, 82)
+    if show_kind_dialogue then
+        local is_dlg = self._deal.kind == "dialogue"
+        self:dl_set_text(e.deal_kind_dialogue, is_dlg and "● 买台词" or "买台词")
+    end
+    if show_kind_dare then
+        local is_dare = dare_enabled and self._deal.kind == "dare"
+        self:dl_set_text(e.deal_kind_dare, (not dare_enabled) and "逼推杯 · 不可用" or (is_dare and "● 逼推杯" or "逼推杯"))
+        e.deal_kind_dare.disabled = not dare_enabled
+    elseif e.deal_kind_dare ~= nil then
+        e.deal_kind_dare.disabled = false
     end
     local mx, my = self:get_mouse_canvas()
     local cw, ch = self:get_canvas_size(now)
-    local bill_btns = { e.deal_minus, e.deal_plus, e.deal_kind, e.deal_yes, e.deal_no }
-    for i = 1, 5 do
+    local bill_btns = {
+        e.deal_minus50, e.deal_minus, e.deal_plus, e.deal_plus50,
+        e.deal_kind_dialogue, e.deal_kind_dare, e.deal_cancel,
+        e.deal_yes, e.deal_no,
+    }
+    for i = 1, #bill_btns do
         local b = bill_btns[i]
         if b ~= nil and b.vis ~= 1 and is_valid(b.hit or b.w) then
             local over = rect_has(modal.layout_rect(b, cw, ch), mx, my)
-            style_deal_button(self, b, over or (b == e.deal_yes and self._dir_hover ~= "deal_no"))
+            if b == e.deal_kind_dialogue then
+                style_deal_button(self, b, over, { active = (self._deal.kind == "dialogue") })
+            elseif b == e.deal_kind_dare then
+                style_deal_button(self, b, over, { active = (dare_enabled and self._deal.kind == "dare"), disabled = not dare_enabled })
+            else
+                style_deal_button(self, b, over or (b == e.deal_yes and self._dir_hover ~= "deal_no"), {})
+            end
         end
     end
 end
@@ -9097,20 +9664,52 @@ function ui_immersion:render_directive_layer(view, now)
         and not self._dir_panel.open and not self._dir_point and not self._dir_strip.visible
     self:dl_vis(e.kiss_warning, show_warning and 3 or 1)
 
-    -- 吧台交易 entry
+    -- 吧台交易 entry: appears ONLY when usable with a brief restrained fade-in + subtle border glow;
+    -- completely collapsed (zero footprint, zero click interception) whenever unavailable.
     local de = self._dir_deal_entry or { visible = false }
-    if de.visible and not self._dir_strip.visible and not self.chat_open and not self._dir_panel.open
-        and not self._dir_point and not self:is_directive_movie_active() and not self:is_hand_check_open() then
+    local show_deal_entry = de.visible and not self._dir_strip.visible and not self.chat_open
+        and not self._dir_panel.open and not self._dir_point and self._dir_roll == nil
+        and not self:is_directive_movie_active() and not self:is_hand_check_open()
+        and not self:is_any_page_open() and not self:is_any_modal_open()
+        and not pure_battle_panel_open() and not self:is_game_menu_open()
+        and not (self.executor and self.executor.native_discard ~= nil)
+    local anim = self._deal_entry_anim
+    if show_deal_entry then
+        if (not anim.shown) or anim.kind ~= de.kind then
+            anim.shown = true
+            anim.kind = de.kind
+            anim.appeared_at = now
+        end
+        local age = math.max(0.0, now - (anim.appeared_at or now))
+        local btn_fade = clamp(0.18 + 0.82 * (age / DEAL_ENTRY_FADE_IN_S), 0.18, 1.0)
         self:dl_set_text(e.deal_btn, deal_safe(de.label))
         style_deal_button(self, e.deal_btn, de.enabled and hover == "deal_btn")
-        self:dl_set_opacity(e.deal_btn, de.enabled and 1 or 0.55)
+        self:dl_set_opacity(e.deal_btn, (de.enabled and 1.0 or 0.55) * btn_fade)
         self:dl_vis(e.deal_btn, 0)
+        if e.deal_btn_glow ~= nil then
+            if age < DEAL_ENTRY_GLOW_S then
+                local peak_t = 0.22
+                local glow_op = (age < peak_t) and (0.16 + 0.39 * (age / peak_t))
+                    or (0.55 * (1.0 - (age - peak_t) / (DEAL_ENTRY_GLOW_S - peak_t)))
+                self:dl_set_opacity(e.deal_btn_glow, clamp(glow_op, 0.0, 0.55))
+                self:dl_vis(e.deal_btn_glow, 3) -- HitTestInvisible halo only
+            else
+                self:dl_set_opacity(e.deal_btn_glow, 0.0)
+                self:dl_vis(e.deal_btn_glow, 1)
+            end
+        end
     else
+        anim.shown = false
+        anim.kind = nil
         style_deal_button(self, e.deal_btn, false)
         if self._dir_hover == "deal_btn" then
             self._dir_hover = nil
         end
         self:dl_vis(e.deal_btn, 1)
+        if e.deal_btn_glow ~= nil then
+            self:dl_set_opacity(e.deal_btn_glow, 0.0)
+            self:dl_vis(e.deal_btn_glow, 1)
+        end
     end
 
     self:render_deal_bill(view, now)
@@ -9168,6 +9767,7 @@ function ui_immersion:get_directive_ui_state()
         panel_entries = self._dir_panel.entries, point_mode = self._dir_point ~= nil,
         roll_active = self._dir_roll ~= nil, deal = self._deal, chat_mode = self.chat_mode,
         native_card_visible = self._hyp_hand ~= nil, layer = self._dl,
+        deal_entry_anim = self._deal_entry_anim, chat_fab = self._chat_fab_state,
     }
 end
 return ui_immersion

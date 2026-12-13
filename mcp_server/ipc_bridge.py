@@ -113,10 +113,12 @@ class IPCBridge:
         )
         self.ipc_dir = config.resolved_ipc_dir()
         self.server_session_id = f"srv_{int(time.time() * 1000)}_{uuid4().hex[:8]}"
+        self._initial_pure_battle_mode: bool = bool(config.game.pure_battle_mode)
 
         self._running = False
         self._poll_task: asyncio.Task[None] | None = None
         self._heartbeat_task: asyncio.Task[None] | None = None
+        self._scan_lock = asyncio.Lock()
 
         # State ingestion tracking
         self._bridge_session_id: str | None = None
@@ -461,6 +463,10 @@ class IPCBridge:
                 logger.exception("Error writing control.json heartbeat")
 
     async def _scan_state_files(self) -> None:
+        async with self._scan_lock:
+            await self._scan_state_files_locked()
+
+    async def _scan_state_files_locked(self) -> None:
         if not self.ipc_dir.exists():
             return
 
@@ -587,10 +593,14 @@ class IPCBridge:
         self._goddess_dismissed_windows.clear()
         self._last_ui_settings_seq = 0
 
-        # On a real game restart (switching from a previous session), rotate server_session_id
+        # On a real game restart (switching from a previous session), rotate server_session_id,
+        # reset transient in-game toggles (pure_battle_mode unless CLI/startup enabled, fast_forward),
         # and reset per-seat cmd_seq so the restarted Lua bridge (starting at next_cmd_seq=1)
-        # immediately accepts new commands without sequence desynchronization.
+        # immediately accepts new commands without sequence desynchronization or leaking Pure Battle
+        # into vanilla Story / 3D Bar sessions.
         if prev_session is not None:
+            self.config.game.pure_battle_mode = self._initial_pure_battle_mode
+            self.config.game.fast_forward = False
             self.server_session_id = f"srv_{int(time.time() * 1000)}_{uuid4().hex[:8]}"
             self._cmd_seq = {"player": 0, "goddess": 0}
             for cmd_id, fut in list(self._pending_acks.items()):
@@ -978,6 +988,8 @@ class IPCBridge:
 
     async def get_state(self, seat: Seat, *, mark_read: bool = False) -> dict[str, Any]:
         """Non-blocking snapshot of the Fog-of-War filtered state for `seat`."""
+        if self._running:
+            await self._scan_state_files()
         snap = self._latest_snapshot
         if snap is None or not self.is_bridge_alive:
             return {
@@ -1218,6 +1230,8 @@ class IPCBridge:
         wake_on_async: bool = False,
     ) -> dict[str, Any]:
         """Block until it is `seat`'s decision point, match ends, optional live chat/async wake, or timeout."""
+        if self._running:
+            await self._scan_state_files()
         t0 = time.monotonic()
         mutation_seen_at: float | None = None
         wait_limit = (
@@ -1614,6 +1628,8 @@ class IPCBridge:
     ) -> dict[str, Any]:
         """Inject dialogue text (and optional voice) into the in-game dialogue widget."""
         t_start = time.monotonic()
+        if self._running:
+            await self._scan_state_files()
         if not text or not text.strip():
             return {
                 "ok": False,
@@ -1727,6 +1743,8 @@ class IPCBridge:
     ) -> dict[str, Any]:
         """Close the post-shuffle Goddess perception window so the turn proceeds into player_turn."""
         t_start = time.monotonic()
+        if self._running:
+            await self._scan_state_files()
         self._mark_seat_engaged(seat)
         snap = self._latest_snapshot
         if seat == "goddess" and snap is not None and seat in snap.takeover_control.paused_seats:
@@ -1793,6 +1811,8 @@ class IPCBridge:
         and immediately triggers public `goddess_peeked` notification.
         """
         t_start = time.monotonic()
+        if self._running:
+            await self._scan_state_files()
         if not self.goddess_can_peek:
             return {
                 "ok": False,
@@ -2285,6 +2305,8 @@ class IPCBridge:
         player's glass lock). Lua error codes (contract §2) in the ACK are passed through.
         """
         t_start = time.monotonic()
+        if self._running:
+            await self._scan_state_files()
         expected_seat = self._ASYNC_DIRECTIVE_ACTIONS.get(action)
         if expected_seat is None or expected_seat != seat:
             return self._derr(
@@ -2454,6 +2476,8 @@ class IPCBridge:
         `dare` bar deal was accepted. Async like `peek` (the player's turn keeps running).
         """
         t_start = time.monotonic()
+        if self._running:
+            await self._scan_state_files()
         if not self.goddess_can_peek:
             return self._derr(
                 "DARE_NOT_ALLOWED", "「这杯我敢留」 needs Hell Mode ([goddess].can_peek = true)."
@@ -2616,6 +2640,8 @@ class IPCBridge:
     ) -> dict[str, Any]:
         """Validate turn ownership/timeouts, dispatch action, and optionally wait for next turn."""
         t_start = time.monotonic()
+        if self._running:
+            await self._scan_state_files()
         snap = self._latest_snapshot
         if snap is None or not self.is_bridge_alive:
             return {

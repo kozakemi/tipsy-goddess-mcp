@@ -1359,9 +1359,9 @@ function state_reader:read_candidate_fam_rules(main_game, progress_sub, goddess_
 
     for _, asset in ipairs(rule_assets) do
         if is_valid(asset) then
-            local allowed = true
+            local allowed = (safe_prop(asset, "bIsEnabled", true) ~= false)
             local req_pct = tonumber(safe_prop(asset, "RequiredFamAlcoholPercent", 0)) or 0
-            if goddess_alc_pct ~= nil and req_pct > goddess_alc_pct then
+            if allowed and goddess_alc_pct ~= nil and req_pct > goddess_alc_pct then
                 allowed = false
             end
             if allowed and unlocked_drinks ~= nil then

@@ -191,6 +191,7 @@ class IPCBridge:
             "goddess": None,
         }
         self._goddess_dismissed_windows: set[str] = set()
+        self._last_rule_offer: tuple[str, ...] | None = None
         # v1.2: accepted bar deals {match_id, deal_index, deal_id, kind, price} (from deal_accepted)
         self._deal_ledger: list[dict[str, Any]] = []
         self._last_ui_settings_seq: int = 0
@@ -341,6 +342,8 @@ class IPCBridge:
             self._seat_engaged[seat] = False
             self._seat_rules_sent[seat] = False
             self._seat_last_souls_sig[seat] = None
+            if seat == "goddess":
+                self._last_rule_offer = None
         self._write_control_file()
         self._sync_watchdog(seat)
         async with self._condition:
@@ -591,6 +594,7 @@ class IPCBridge:
             self._seat_last_souls_sig[seat] = None
             self._seat_turn_cache[seat] = (None, [], [])
         self._goddess_dismissed_windows.clear()
+        self._last_rule_offer = None
         self._last_ui_settings_seq = 0
 
         # On a real game restart (switching from a previous session), rotate server_session_id,
@@ -970,6 +974,8 @@ class IPCBridge:
         voice_context: str | None = None,
     ) -> dict[str, Any]:
         voice_opts: list[dict[str, str]] | None = None
+        if seat == "goddess" and snap.game.phase == "goddess_propose_rule":
+            self._last_rule_offer = tuple(rule.id for rule in snap.goddess.rule_proposal_options)
         if seat == "goddess" and voice_context is not None:
             voice_opts = self._goddess_voice_options(snap, voice_context)
         return project_state_for_seat(
@@ -2749,10 +2755,20 @@ class IPCBridge:
                 ridx = enriched_params.get("rule_index")
                 if isinstance(rid, str) and rid:
                     target_rule_id = rid
-                elif isinstance(ridx, int) and 0 <= ridx < len(
-                    snap.goddess.rule_proposal_options
-                ):
-                    target_rule_id = snap.goddess.rule_proposal_options[ridx].id
+                elif isinstance(ridx, int):
+                    # The MCP client sends only the index. A fresh scan can already
+                    # have advanced to a replacement proposal with different indices.
+                    options = tuple(rule.id for rule in snap.goddess.rule_proposal_options)
+                    if self._last_rule_offer is not None and options != self._last_rule_offer:
+                        return self._derr(
+                            "STALE_DECISION",
+                            "Rule options changed. Refresh the turn before choosing an index.",
+                            decision_id=decision_id,
+                        )
+                    if 0 <= ridx < len(options):
+                        target_rule_id = options[ridx]
+                        enriched_params["rule_id"] = target_rule_id
+                        enriched_params.pop("rule_index")
             resolved_voice = self._resolve_goddess_voice(
                 snap,
                 voice_id=voice_id,

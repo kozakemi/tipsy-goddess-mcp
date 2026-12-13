@@ -593,6 +593,32 @@ def test_stage1_early_shuffle_window_and_deferred_visuals(tmp_path: Path) -> Non
     assert env.exec.get_directives_view(env.exec).phase == "player_turn"
 
 
+def test_shuffle_waits_for_three_stable_glasses_and_rechecks_at_peek(tmp_path: Path) -> None:
+    env = _make_lua_env(tmp_path)
+    env._lua.execute("LoopInGameThreadWithDelay = function() end")
+    env.exec.on_new_deal(env.exec)
+    handler = env.main_game.GlassPlacementHandler
+    full = handler.GlassesOnBoard
+    handler.GlassesOnBoard = env.make_tarray([env.glasses[1]])
+    shuffle = env.exec.cfg.assets.lifecycle_abilities.shuffle_drinks
+    env.fire_hook(shuffle + ":K2_ActivateAbility", env.new_uobj("Shuffle"))
+    env.flush_deferred()
+    assert env.exec.goddess_optional_window is None
+
+    handler.GlassesOnBoard = full
+    env.flush_deferred()
+    assert env.exec.goddess_optional_window is None
+    env.flush_deferred()
+    window = env.exec.goddess_optional_window
+    peek = {"action": "peek", "decision_id": window.window_id, "params": {"window": "shuffle"}}
+    env.glasses[3].bActorHiddenInGame = True
+    assert env.dispatch_cmd("goddess", peek).error_code == "BOARD_STATE_UNSETTLED"
+    env.glasses[3].bActorHiddenInGame = False
+    assert env.dispatch_cmd("goddess", peek).status == "ok"
+    assert len(env.exec.shuffle_peek_memory.glasses) == 3
+    assert env.exec.shuffle_peek_memory.turn == env.main_game.CurrentTurn
+
+
 def test_stage1_in_flight_window_attaches_release_gate_on_select_trick_card(tmp_path: Path) -> None:
     env = _make_lua_env(tmp_path)
     life = env.exec.cfg.assets.lifecycle_abilities
@@ -725,6 +751,36 @@ def test_stage2_early_propose_rule_on_gauge_full_fow_and_0ms_apply(tmp_path: Pat
     assert [d.text for d in env.ui_calls.dialogues.values()] == ["来点新规矩吧！"]
 
 
+async def test_reordered_rules_reject_old_index_decision(tmp_path: Path) -> None:
+    env = _make_lua_env(tmp_path)
+    env.main_game.FamRuleGauge = 3
+    assets = env.exec.cfg.assets
+    env.fire_hook(assets.lifecycle_abilities.draw_card + ":K2_ActivateAbility", env.new_uobj("Draw"))
+    original = _snap(env)
+    bridge = IPCBridge(AppConfig(ipc=IPCSection(dir=str(tmp_path / "ipc"))))
+    await bridge.start()
+    try:
+        await bridge.claim_seat("goddess", "test")
+        offered = await bridge.get_state("goddess")
+        env.main_game.MainGameRule.FamSkillItemDataAssets = env.make_tarray(
+            [env.rules.r3, env.rules.r2, env.rules.r1]
+        )
+        env.fire_hook(assets.state_abilities.suggest_change_rules + ":K2_ActivateAbility", env.new_uobj("Suggest"))
+        current = _snap(env)
+        first_id = offered["state"]["goddess"]["rule_proposal_options"][0]["id"]
+        assert current.goddess.rule_proposal_options[0].id != first_id
+        result = await bridge.submit_action("goddess", "propose_rule", {"rule_index": 0}, wait_next=False)
+        assert result["error_code"] == "STALE_DECISION"
+    finally:
+        await bridge.stop()
+
+    # A command already in transit still carries the original decision ID.
+    ack = env.dispatch_cmd("goddess", {
+        "action": "propose_rule", "decision_id": original.game.decision_id, "params": {"rule_index": 0},
+    })
+    assert ack.error_code == "STALE_DECISION"
+
+
 def test_stage2_triple_rule_rage_taunt_bust_cancel_discard_and_promotion(tmp_path: Path) -> None:
     env = _make_lua_env(tmp_path)
     life = env.exec.cfg.assets.lifecycle_abilities
@@ -773,10 +829,12 @@ def test_stage2_triple_rule_rage_taunt_bust_cancel_discard_and_promotion(tmp_pat
     assert env.exec.prethink_rule.trigger_reason == "rage_taunt"
 
     # Buffer r3, then disable r3 before SuggestChangeRules -> must safely discard & fall back to normal hold!
+    env.exec.directives.active = env.lt([{"kind": "say_line", "text": "欠你的台词", "status": "active", "id": "line"}])
     ack = env.dispatch_cmd("goddess", {
         "cmd_id": "pr_stale", "seq": 1, "action": "propose_rule",
         "decision_id": env.exec.decision_id,
         "params": {"rule_id": "DA_FamSkillItem_0003"},
+        "dialogue": {"text": "欠你的台词"},
     })
     assert ack.status == "ok"
     env.rules.r3.bIsEnabled = False
@@ -784,6 +842,9 @@ def test_stage2_triple_rule_rage_taunt_bust_cancel_discard_and_promotion(tmp_pat
                   env.new_uobj("SugDiscard", {"bIsActive": True, "ForceSuggest": True}))
     assert env.exec.goddess_hold is not None
     assert env.exec.phase == "goddess_propose_rule"
+    env.exec.enforce_pending_line(env.exec, 1)
+    env.exec.enforce_pending_line(env.exec, 30)
+    assert [d.text for d in env.ui_calls.dialogues.values()] == ["欠你的台词"]
     env.rules.r3.bIsEnabled = True
     env.exec.goddess_hold = None
 
@@ -903,6 +964,23 @@ def test_stage3_early_goddess_turn_buffer_0ms_apply_and_fog_of_war(tmp_path: Pat
     assert env.exec.goddess_hold is None
     injected = env.fire_hook(g_abs.select_glass + ":Select", env.new_uobj("FamSel"), env.glasses[3])
     assert injected._display_index == 1
+
+
+def test_hidden_preselected_glass_is_replaced_by_remaining_glass(tmp_path: Path) -> None:
+    env = _make_lua_env(tmp_path)
+    env.exec.on_new_deal(env.exec)
+    env.exec.set_phase(env.exec, "player_select_glass")
+    env.glasses[1].Select(env.glasses[1], env.player)
+    snap = _snap(env)
+    ack = env.dispatch_cmd("goddess", {
+        "action": "select_glass", "decision_id": snap.game.decision_id, "params": {"glass_index": 1},
+    })
+    assert ack.status == "ok"
+    env.glasses[2].bActorHiddenInGame = True
+    assets = env.exec.cfg.assets
+    env.fire_hook(assets.state_abilities.select_glass_bartender + ":K2_ActivateAbility", env.new_uobj("Bartender"))
+    injected = env.fire_hook(assets.goddess_abilities.select_glass + ":Select", env.new_uobj("Fam"), env.glasses[2])
+    assert injected._display_index == 2
 
 
 def test_stage3_promotion_invalidation_and_exclusions(tmp_path: Path) -> None:
@@ -1062,6 +1140,60 @@ def test_ekey_ipc_bridge_resets_pure_battle_and_fast_forward_on_session_switch(t
 
     assert bridge2.config.game.pure_battle_mode is True
     assert bridge2.config.game.fast_forward is False
+
+
+def _pure_battle_with_timers(tmp_path: Path) -> tuple[Any, Path]:
+    env = _make_lua_env(tmp_path)
+    save = tmp_path / "GameData.sav"
+    save.write_bytes(b"STORY")
+    env.exec.cfg.pure_battle.save_guard_disk_path = save.as_posix()
+    env.exec.cfg.pure_battle.save_guard_dir = (tmp_path / "ipc").as_posix()
+    env._lua.execute("LoopInGameThreadWithDelay = function() end")
+    env.ipc.set_ui_settings(env.ipc, env.lt({"pure_battle_mode": True}))
+    assert env.exec.capture_pure_battle_save_guard(env.exec, env.progress, None)
+    return env, save
+
+
+@pytest.mark.parametrize("saving", [False, True])
+def test_native_new_game_owns_save_after_pure_battle(tmp_path: Path, saving: bool) -> None:
+    env, save = _pure_battle_with_timers(tmp_path)
+    progress = "/Script/Bacchus.BCS_PlayerProgressSubsystem:"
+    env.fire_hook(progress + "AsyncSaveData", env.progress)
+    save.write_bytes(b"PURE_BATTLE")
+    env.progress.IsSaving = lambda _: saving
+    env.fire_hook(progress + "ResetProgressForNewGame", env.progress)
+    if saving:
+        assert (tmp_path / "ipc" / "pb_save_guard_GameData.sav.bak").read_bytes() == b"STORY"
+    else:
+        assert save.read_bytes() == b"STORY"
+    env.progress.IsSaving = lambda _: False
+    env.fire_hook(progress + "AsyncSaveData", env.progress)
+    save.write_bytes(b"NEW_STORY")
+    env.flush_deferred()
+    env.flush_deferred()
+    env.exec.recover_dirty_save_guard_on_boot(env.exec)
+    assert save.read_bytes() == b"NEW_STORY"
+
+
+def test_search_rematch_survives_between_match_snapshot(tmp_path: Path) -> None:
+    env, _ = _pure_battle_with_timers(tmp_path)
+    env.ipc.set_ui_settings(env.ipc, env.lt({
+        "pure_battle": {"goddess_hp_mode": "endless", "endless_start_round": 1},
+    }))
+    level = env.new_uobj("Endless", {"Rounds": [{"FamAlcoholMax": hp} for hp in range(100, 106)]})
+    env.progress.GetGameLevelData = lambda *_: level
+    env.exec.was_in_match = True
+    env.exec.endless_start_round_idx = 0
+    env.exec.endless_round_idx = 4
+    env.search_sub._in_search = True
+    env.main_game._in_game = False
+    starts = []
+    env.main_game.Start = lambda *_: starts.append(env.progress.CurrentRound)
+    env.fire_hook("/Script/Bacchus.BCS_SearchModeSubsystem:Start", env.search_sub)
+    assert env.search_sub.force_end_calls == 1
+    _snap(env)
+    env.flush_deferred()
+    assert starts == [4]
 
 
 def test_ekey_lua_mode_off_title_cpp_hooks_search_guard_and_search_state_restore(tmp_path: Path) -> None:

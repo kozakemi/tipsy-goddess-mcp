@@ -1545,8 +1545,8 @@ function ui_immersion:register_title_menu_hooks_once()
                 if self._launching_pure_battle_via_title or now < (self._launching_pure_battle_until or 0.0) then
                     return
                 end
-                if self.executor and self.executor.pb_disk_guard then
-                    self.executor:finish_pure_battle_disk_guard("native_title_entry")
+                if self.executor then
+                    self.executor:close_pure_battle_for_title("native_title_entry")
                 end
                 -- Player chose a normal Title menu mode (New Game / Continue / Challenge):
                 -- reset pure_battle_mode & fast_forward to false so Story/Challenge are 100% vanilla!

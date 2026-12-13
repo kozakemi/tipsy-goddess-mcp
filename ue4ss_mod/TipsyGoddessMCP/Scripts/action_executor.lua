@@ -852,6 +852,15 @@ function action_executor:ensure_deferred_shuffle_visuals()
     return self.deferred_shuffle_visuals
 end
 
+local function show_action_dialogue(self, seat, text, emotion, voice_asset, voice_id, opts)
+    local ok, shown = pcall(self.ui.show_dialogue, self.ui, seat, text, emotion, voice_asset, voice_id, opts)
+    if not ok then
+        self:log("Action dialogue failed: " .. tostring(shown))
+    elseif shown and seat == "goddess" then
+        self:on_goddess_said(text)
+    end
+end
+
 function action_executor:flush_deferred_shuffle_visuals(reason)
     if not self.shuffle_visuals_deferred and self.deferred_shuffle_visuals == nil then
         return false
@@ -876,7 +885,7 @@ function action_executor:flush_deferred_shuffle_visuals(reason)
     if type(q.dialogues) == "table" and self.ui and type(self.ui.show_dialogue) == "function" then
         for _, d in ipairs(q.dialogues) do
             if not (d.seat == "goddess" and self:is_repeated_auto_goddess_line(d.text)) then
-                pcall(self.ui.show_dialogue, self.ui, d.seat, d.text, d.emotion, d.voice_asset, d.voice_id, d.opts)
+                show_action_dialogue(self, d.seat, d.text, d.emotion, d.voice_asset, d.voice_id, d.opts)
             end
         end
     end
@@ -915,40 +924,18 @@ function action_executor:can_open_early_shuffle_window(main_game)
     return true, nil
 end
 
-function action_executor:are_shuffled_assignments_ready(main_game)
-    local mg = is_valid(main_game) and main_game or safe_find_first("BCS_MainGameSubsystem")
-    if not is_valid(mg) then
-        return false, false, nil
-    end
-    local listed, handles = self.reader:read_glasses(mg, true, nil)
-    if type(listed) ~= "table" or #listed == 0 or #listed > 3 then
-        return false, false, nil
-    end
-    local seen_pos = {}
-    local parts = {}
-    local unconsumed_cnt = 0
-    local any_opened = false
-    for _, g in ipairs(listed) do
-        if g.consumed ~= true then
-            unconsumed_cnt = unconsumed_cnt + 1
-            if type(g.position) ~= "string" or seen_pos[g.position] then
-                return false, false, nil
-            end
-            seen_pos[g.position] = true
-            if g.drink_id == nil or g.drink_id == json.null then
-                return false, false, nil
-            end
-            local h = handles and handles[g.index]
-            if is_valid(h) and safe_prop(h, "bIsOpenedToPlayer", false) == true then
-                any_opened = true
-            end
-            parts[#parts + 1] = tostring(g.position) .. ":" .. tostring(g.drink_id)
+-- Shuffle transitions may expose only part of the tray or still show the old deal.
+local function shuffle_signature(glasses)
+    if #glasses ~= 3 then return nil end
+    local seen, parts = {}, {}
+    for i, g in ipairs(glasses) do
+        if g.consumed or g.known_by_player or seen[g.position] or type(g.drink_id) ~= "string" then
+            return nil
         end
+        seen[g.position] = true
+        parts[i] = g.position .. ":" .. g.drink_id
     end
-    if unconsumed_cnt == 0 then
-        return false, false, nil
-    end
-    return true, any_opened, table.concat(parts, "|")
+    return table.concat(parts, "|")
 end
 
 function action_executor:on_shuffle_drinks_activate(ability)
@@ -990,7 +977,7 @@ function action_executor:on_shuffle_drinks_activate(ability)
     end
 
     local cap_mgen, cap_tgen = self.match_gen, self.table_gen
-    local _, _, pre_sig = self:are_shuffled_assignments_ready(main_game)
+    local previous_signature
     local attempts = 0
     local is_live = (type(LoopInGameThreadWithDelay) == "function" or type(LoopAsync) == "function")
 
@@ -1014,9 +1001,9 @@ function action_executor:on_shuffle_drinks_activate(ability)
             end
             return
         end
-        local ready, any_opened, sig = self:are_shuffled_assignments_ready(mg_now)
-        local settled_assignments = ready and ((not is_live) or (not any_opened) or (pre_sig ~= nil and sig ~= pre_sig) or attempts >= 5)
-        if not settled_assignments then
+        local signature = shuffle_signature(self.reader:read_glasses(mg_now, true, nil))
+        if not signature or (is_live and signature ~= previous_signature) then
+            previous_signature = signature
             if is_live and attempts < 15 then
                 self:defer_gt(40, try_open_early_shuffle)
             end
@@ -1173,15 +1160,10 @@ function action_executor:read_live_candidate_fam_rules(main_game)
     return opts, handles, id_set
 end
 
-local function same_id_set(a, b)
-    if type(a) ~= "table" or type(b) ~= "table" then
-        return false
-    end
-    for k, v in pairs(a) do
-        if v and not b[k] then return false end
-    end
-    for k, v in pairs(b) do
-        if v and not a[k] then return false end
+local function same_rule_order(a, b)
+    if #a ~= #b then return false end
+    for i, option in ipairs(a) do
+        if option.id ~= b[i].id then return false end
     end
     return true
 end
@@ -1234,7 +1216,7 @@ function action_executor:try_start_prethink_propose_rule(reason)
     self.prethink_rule = {
         decision_id = did,
         option_ids = option_ids,
-        option_count = #opts,
+        options = opts,
         trigger_reason = trigger_reason,
         started_at = os.clock(),
         match_gen = self.match_gen,
@@ -1834,6 +1816,11 @@ function action_executor:update_latest_state(snapshot_body, handles)
     end
     local staying_in_pure_battle_world = self.ipc and self.ipc:is_pure_battle_mode()
         and (self.pure_battle_rematch_pending or is_valid(handles and handles.main_game))
+    -- The native game briefly reports no match between ForceEndSearch and Start.
+    -- Keep the pending rematch, endless progress and exit edge until we really leave.
+    if self.was_in_match and not in_match and staying_in_pure_battle_world then
+        return
+    end
     if self.pb_save_guard ~= nil and self.ipc and not self.ipc:is_pure_battle_mode() then
         self:restore_pure_battle_save_guard("pure_battle_disabled")
     elseif self.pb_save_guard ~= nil and not in_match and not staying_in_pure_battle_world then
@@ -1862,9 +1849,7 @@ function action_executor:update_latest_state(snapshot_body, handles)
         self.baseline_goddess_max_alcohol = nil
         self.last_round_outcome = nil
         self:on_left_match()
-        if self.pb_save_guard ~= nil and not staying_in_pure_battle_world then
-            self:restore_pure_battle_save_guard("left_match")
-        elseif self.pb_save_guard == nil and self.saved_pre_pb_difficulty ~= nil and not staying_in_pure_battle_world then
+        if self.saved_pre_pb_difficulty ~= nil then
             local prog = safe_find_first("BCS_PlayerProgressSubsystem")
             if is_valid(prog) then
                 pcall(function() prog.Difficulty = self.saved_pre_pb_difficulty end)
@@ -2414,11 +2399,7 @@ function action_executor:install_cpp_override_hooks()
             or os.clock() < (self.ui._launching_pure_battle_until or 0.0)) then
             return
         end
-        if self.pb_save_guard ~= nil then
-            self:restore_pure_battle_save_guard("native_title_" .. entry_name)
-        elseif self.pb_disk_guard ~= nil then
-            self:finish_pure_battle_disk_guard("native_title_" .. entry_name)
-        end
+        self:close_pure_battle_for_title("native_title_" .. entry_name)
         if self.ipc and (self.ipc:is_pure_battle_mode() or self.ipc:is_fast_forward()) then
             self.ipc:set_ui_settings({ pure_battle_mode = false, fast_forward = false })
             if self.ui and type(self.ui.refresh_control_bar) == "function" then
@@ -2997,7 +2978,7 @@ function action_executor:install_blueprint_ability_hooks()
                     self.propose_rule_commit_in_flight = true
                     if type(committed.dialogue_info) == "table" then
                         local di = committed.dialogue_info
-                        self:play_action_dialogue("goddess", di.cmd, di.voice_asset, di.voice_id, { skip_mark_said = di.already_marked_said })
+                        self:play_action_dialogue("goddess", di.cmd, di.voice_asset, di.voice_id)
                     end
                     self:record_timeline("prethink_propose_rule_applied", {
                         native_ability = "SuggestChangeRules",
@@ -3560,44 +3541,15 @@ end
 -- Non-Blocking Async Goddess AI Hijack (Pattern A & Pattern B)
 -- ============================================================================
 
---- Collect currently unconsumed glasses on the board sorted by display index (0..N-1).
+--- Use the same tray membership, hidden flags and indices as the published snapshot.
 function action_executor:get_available_goddess_glasses()
-    local list = {}
-    local by_idx = {}
-    local main_game = safe_find_first("BCS_MainGameSubsystem")
-    local handler = is_valid(main_game) and safe_prop(main_game, "GlassPlacementHandler", nil) or nil
-    local raw = is_valid(handler) and safe_tarray(safe_prop(handler, "GlassesOnBoard", nil)) or {}
-
-    local function consider(g, idx)
-        if not is_valid(g) or idx == nil or by_idx[idx] ~= nil then
-            return
-        end
-        local ok_sel, already_sel = safe_call(g, "IsSelectedByDrinker")
-        if (ok_sel and already_sel == true) or is_valid(safe_prop(g, "SelectedBy", nil)) then
-            return
-        end
-        by_idx[idx] = g
-        list[#list + 1] = { index = idx, glass = g }
-    end
-
-    if #raw > 0 then
-        for pos, g in ipairs(raw) do
-            if is_valid(g) then
-                local ok_d, d = safe_call(handler, "GetDisplayIndex", g)
-                local idx = (ok_d and type(d) == "number") and math.floor(d) or (pos - 1)
-                consider(g, idx)
-            end
-        end
-    elseif self.latest_handles and type(self.latest_handles.glasses) == "table" then
-        for idx, g in pairs(self.latest_handles.glasses) do
-            if type(idx) == "number" then
-                consider(g, idx)
-            end
+    local available = {}
+    for _, entry in ipairs(self:read_board_glasses()) do
+        if not entry.consumed then
+            available[#available + 1] = entry
         end
     end
-
-    table.sort(list, function(a, b) return a.index < b.index end)
-    return list, by_idx
+    return available
 end
 
 --- Zero-latency Goddess glass commitment ONLY when literally 1 unconsumed glass remains on the board
@@ -3677,16 +3629,15 @@ function action_executor:on_goddess_ability_activate(kind, ability_class_path, a
     if kind == "select_glass" and self.buffered_goddess_glass_is_prethink then
         self.buffered_goddess_glass_is_prethink = false
         local pre_g = self.buffered_goddess_glass
-        local still_valid = false
-        if is_valid(pre_g) then
-            local ok_sel, is_sel = safe_call(pre_g, "IsSelectedByDrinker")
-            local not_taken = (not (ok_sel and is_sel == true)) and (not is_valid(safe_prop(pre_g, "SelectedBy", nil)))
-            if not_taken then
-                local pos = self:glass_position(pre_g)
-                local ok_dir = self.directives:validate_goddess_glass(pos, self:available_glass_positions())
-                still_valid = (ok_dir == true)
+        local position
+        local available = {}
+        for _, entry in ipairs(self:get_available_goddess_glasses()) do
+            available[#available + 1] = entry.position
+            if same_uobj(entry.glass, pre_g) then
+                position = entry.position
             end
         end
+        local still_valid = position and self.directives:validate_goddess_glass(position, available)
         if not still_valid then
             self:log("Discarded stale pre-thought Goddess glass (consumed or constrained); falling back to normal hold.")
             self.buffered_goddess_glass = nil
@@ -3746,8 +3697,8 @@ function action_executor:on_goddess_ability_activate(kind, ability_class_path, a
         self.prethink_glass = nil
     elseif kind == "propose_rule" and self.prethink_rule ~= nil then
         if self.phase == "goddess_propose_rule" and self.decision_id == self.prethink_rule.decision_id then
-            local _, _, live_ids = self:read_live_candidate_fam_rules(nil)
-            if same_id_set(live_ids, self.prethink_rule.option_ids) then
+            local live_options = self:read_live_candidate_fam_rules(nil)
+            if same_rule_order(live_options, self.prethink_rule.options) then
                 promote_decision_id = self.prethink_rule.decision_id
             else
                 self:log("Pre-thought propose_rule options changed on SuggestChangeRules activation; minting fresh decision_id.")
@@ -4839,6 +4790,15 @@ function action_executor:execute_choose_skill_item(item_index)
 end
 
 function action_executor:execute_propose_rule(rule_index, rule_id, deferred_dialogue)
+    -- Handle refreshes during pre-thinking must not change what an index means.
+    if self.prethink_rule and type(rule_index) == "number" and type(rule_id) ~= "string" then
+        local option = self.prethink_rule.options[rule_index + 1]
+        if not option then
+            return false, "INVALID_ACTION", "Rule index outside the offered options"
+        end
+        rule_id = option.id
+        rule_index = nil
+    end
     local handles = self.latest_handles and self.latest_handles.rules or {}
     local target_rule = nil
 
@@ -4923,13 +4883,6 @@ function action_executor:execute_propose_rule(rule_index, rule_id, deferred_dial
     if self.prethink_rule ~= nil and self.goddess_hold == nil then
         if chosen_id == nil or not self.prethink_rule.option_ids or not self.prethink_rule.option_ids[chosen_id] then
             return false, "INVALID_ACTION", "Requested Femme rule not in current pre-think candidate options"
-        end
-        if type(deferred_dialogue) == "table" and type(deferred_dialogue.cmd) == "table"
-            and type(deferred_dialogue.cmd.dialogue) == "table"
-            and type(deferred_dialogue.cmd.dialogue.text) == "string"
-            and deferred_dialogue.cmd.dialogue.text ~= "" then
-            self:on_goddess_said(deferred_dialogue.cmd.dialogue.text)
-            deferred_dialogue.already_marked_said = true
         end
         self.prethink_rule_committed = {
             rule = target_rule,
@@ -5211,8 +5164,8 @@ function action_executor:execute_peek(params, decision_id, dialogue)
         return false, "PEEK_NOT_ALLOWED_IN_PHASE", "Goddess can only peek once right after shuffle before the player acts (not during goddess_turn)."
     end
 
-    local main_game_chk = safe_find_first("BCS_MainGameSubsystem")
-    local peek_blocked, peek_block_reason = self:is_peek_blocked_by_rule_turn(main_game_chk)
+    local main_game = safe_find_first("BCS_MainGameSubsystem")
+    local peek_blocked, peek_block_reason = self:is_peek_blocked_by_rule_turn(main_game)
     if peek_blocked then
         self:close_goddess_optional_window(false)
         return false, "PEEK_DISABLED_ON_RULE_TURN", string.format(
@@ -5238,8 +5191,10 @@ function action_executor:execute_peek(params, decision_id, dialogue)
     end
     window = "shuffle"
 
-    local main_game = safe_find_first("BCS_MainGameSubsystem")
     local base_drinks = self.reader:read_base_drinks_for_peek(main_game)
+    if not shuffle_signature(base_drinks) then
+        return false, "BOARD_STATE_UNSETTLED", "Wait for all three glasses to settle before peeking."
+    end
     self.goddess_peeked_this_turn.shuffle = true
     ow.can_peek = false
 
@@ -5285,7 +5240,6 @@ function action_executor:execute_peek(params, decision_id, dialogue)
                 voice_asset = voice_asset,
                 voice_id = voice_id,
             }
-            self:on_goddess_said(dialogue.text)
         elseif voice_asset or voice_id then
             q.voices[#q.voices + 1] = { voice_asset = voice_asset, voice_id = voice_id }
         end
@@ -5294,7 +5248,7 @@ function action_executor:execute_peek(params, decision_id, dialogue)
             self.ui:show_peek_banner("shuffle")
             if type(dialogue) == "table" and type(dialogue.text) == "string" and dialogue.text ~= "" then
                 if not self:is_repeated_auto_goddess_line(dialogue.text) then
-                    self.ui:show_dialogue("goddess", dialogue.text, dialogue.emotion, voice_asset, voice_id)
+                    show_action_dialogue(self, "goddess", dialogue.text, dialogue.emotion, voice_asset, voice_id)
                 end
             elseif voice_asset or voice_id then
                 self.ui:play_voice(voice_asset, voice_id)
@@ -5315,8 +5269,7 @@ end
 -- Command Envelope Dispatcher (docs/protocol.md Section 6)
 -- ============================================================================
 
-function action_executor:play_action_dialogue(seat, cmd, voice_asset, voice_id, opts)
-    opts = opts or {}
+function action_executor:play_action_dialogue(seat, cmd, voice_asset, voice_id)
     -- Per docs/reflection/game_api_map.md §9.1: during natively-voiced transitions (propose_rule cut-in),
     -- suppress mod SpawnSound2D voice & route text non-intrusively so native cut-in voice + lip-sync stay 100% in sync!
     local is_voiced_transition = (cmd.action == "propose_rule")
@@ -5337,12 +5290,7 @@ function action_executor:play_action_dialogue(seat, cmd, voice_asset, voice_id, 
                 opts = dlg_opts,
             }
         else
-            pcall(function()
-                self.ui:show_dialogue(seat, cmd.dialogue.text, cmd.dialogue.emotion, voice_asset, voice_id, dlg_opts)
-            end)
-        end
-        if seat == "goddess" and not opts.skip_mark_said then
-            self:on_goddess_said(cmd.dialogue.text)
+            show_action_dialogue(self, seat, cmd.dialogue.text, cmd.dialogue.emotion, voice_asset, voice_id, dlg_opts)
         end
     elseif (not is_voiced_transition) and (voice_asset or voice_id) then
         if defer_shuffle_ui then
@@ -5421,7 +5369,7 @@ function action_executor:handle_command(seat, cmd)
             ok, msg = self.ui:show_dialogue(seat, text, emotion, voice_asset, voice_id)
         end
         if ok then
-            if seat == "goddess" and not repeated then
+            if seat == "goddess" and not repeated and not self.shuffle_visuals_deferred then
                 -- v2.0: her line may fulfill an exact-line / tone constraint (台词催眠, bought dialogue)
                 self:on_goddess_said(text)
             end
@@ -7700,6 +7648,21 @@ function action_executor:finish_pure_battle_disk_guard(reason)
     if not os.remove(guard.flag_path) then return false end
     self.pb_disk_guard = nil
     return true
+end
+
+-- A native title action can save immediately. Retire the guard before returning
+-- to the engine so queued restores cannot write into the new story session.
+function action_executor:close_pure_battle_for_title(reason)
+    if self.pb_save_guard then
+        self:restore_pure_battle_save_guard(reason)
+    end
+    local guard = self.pb_disk_guard
+    if guard and not self:finish_pure_battle_disk_guard(reason) then
+        self.pb_disk_guard = nil
+        -- Leave the backup protected, but never auto-restore over a later story save.
+        local marked = write_binary_file_safe(guard.flag_path, "manual_recovery\n")
+        self:log("[PureBattle][SaveGuard] Title handoff failed. Backup needs manual recovery. Marker updated: " .. tostring(marked))
+    end
 end
 
 function action_executor:schedule_save_guard_disk_restore(reason, clear_flag_after)

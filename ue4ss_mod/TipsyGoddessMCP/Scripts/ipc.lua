@@ -682,9 +682,14 @@ function ipc:get_goddess_mode()
 end
 
 function ipc:set_goddess_mode(mode)
-    if self:get_goddess_mode() == mode then return mode end
+    local clear_pb = (mode == "off" and self:is_pure_battle_mode())
+    if self:get_goddess_mode() == mode and not clear_pb then return mode end
     self.paused_seats.goddess = mode == "off"
-    self:set_ui_settings({ goddess_can_peek = mode == "hell" })
+    local opts = { goddess_can_peek = mode == "hell" }
+    if mode == "off" then
+        opts.pure_battle_mode = false
+    end
+    self:set_ui_settings(opts)
     self:reconcile_seat_leases("ui_cycle_goddess_mode_" .. mode)
     return mode
 end

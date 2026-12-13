@@ -965,6 +965,12 @@ function action_executor:on_shuffle_drinks_activate(ability)
     self.player_played_bell_this_table = false
     self.prethink_rule = nil
     self.prethink_rule_committed = nil
+    self.prethink_rule_bypass_once = false
+    self.buffered_goddess_rule = nil
+    self.propose_rule_commit_in_flight = false
+    if self.phase == "goddess_propose_rule" or self.phase == "goddess_turn" then
+        self:set_phase("round_settlement")
+    end
     self:reset_turn_peek_state()
 
     self.shuffle_anim_active = true
@@ -1221,7 +1227,6 @@ function action_executor:try_start_prethink_propose_rule(reason)
     end
 
     self.prethink_rule_offered_this_table = true
-    self.rule_selected_this_cycle = true
     self.latest_handles = self.latest_handles or {}
     self.latest_handles.rules = rule_handles
 
@@ -2938,9 +2943,15 @@ function action_executor:install_blueprint_ability_hooks()
             end
             if not gauge_full and not force_suggest then
                 -- Non-proposal turn: discard any stale pre-thought proposal state cleanly
+                local was_prethinking = (self.prethink_rule ~= nil)
                 self.prethink_rule = nil
                 self.prethink_rule_committed = nil
                 self.prethink_rule_bypass_once = false
+                self.buffered_goddess_rule = nil
+                self.propose_rule_commit_in_flight = false
+                if was_prethinking or self.phase == "goddess_propose_rule" then
+                    self:set_phase("round_settlement")
+                end
                 return
             end
             -- Balance rule: disable Goddess post-shuffle peek on the Femme rule-selection turn!

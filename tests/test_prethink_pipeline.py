@@ -803,6 +803,55 @@ def test_stage2_triple_rule_rage_taunt_bust_cancel_discard_and_promotion(tmp_pat
     assert env.exec.goddess_hold is None
     assert env.exec.phase == "player_respond_rule"
 
+    # 5. Non-proposal turn (not gauge_full and not force_suggest) discards BOTH buffered rule & in-flight phase
+    #    and does NOT prematurely set rule_selected_this_cycle (so Hell Mode shuffle peek stays allowed!)
+    env.exec.on_new_deal(env.exec)
+    env.exec.rule_selected_this_cycle = False
+    env.main_game.FamRuleGauge = 3
+    env.fire_hook(life.draw_card + ":K2_ActivateAbility", env.new_uobj("DrawNonProp1", {"bIsActive": True}))
+    assert env.exec.phase == "goddess_propose_rule" and env.exec.prethink_rule is not None
+    assert env.exec.rule_selected_this_cycle is False  # NOT set prematurely before SuggestChangeRules!
+    # Case 5a: AI still thinking when SuggestChangeRules exits early on non-proposal turn
+    env.main_game.FamRuleGauge = 1
+    env.fire_hook(states.suggest_change_rules + ":K2_ActivateAbility",
+                  env.new_uobj("SugNonPropA", {"bIsActive": True, "ForceSuggest": False}))
+    assert env.exec.phase == "round_settlement"
+    assert env.exec.active_seat is None
+    assert env.exec.prethink_rule is None
+    assert env.exec.buffered_goddess_rule is None
+    assert env.exec.rule_selected_this_cycle is False
+
+    # Case 5b: AI already buffered a rule, then SuggestChangeRules exits early on non-proposal turn
+    env.exec.on_new_deal(env.exec)
+    env.main_game.FamRuleGauge = 3
+    env.fire_hook(life.draw_card + ":K2_ActivateAbility", env.new_uobj("DrawNonProp2", {"bIsActive": True}))
+    ack_buf = env.dispatch_cmd("goddess", {
+        "cmd_id": "pr_np", "seq": 3, "action": "propose_rule",
+        "decision_id": env.exec.decision_id, "params": {"rule_id": "DA_FamSkillItem_0003"},
+    })
+    assert ack_buf.status == "ok" and env.exec.buffered_goddess_rule is not None
+    env.main_game.FamRuleGauge = 1
+    env.fire_hook(states.suggest_change_rules + ":K2_ActivateAbility",
+                  env.new_uobj("SugNonPropB", {"bIsActive": True, "ForceSuggest": False}))
+    assert env.exec.prethink_rule_committed is None
+    assert env.exec.buffered_goddess_rule is None
+    assert env.exec.propose_rule_commit_in_flight is False
+    assert env.exec.rule_selected_this_cycle is False
+
+    # Case 5c: Orphaned pre-think state at ShuffleDrinksOnBoard start is cleaned & phase reset so shuffle window opens
+    env.exec.on_new_deal(env.exec)
+    env.main_game.FamRuleGauge = 3
+    env.fire_hook(life.draw_card + ":K2_ActivateAbility", env.new_uobj("DrawOrphan", {"bIsActive": True}))
+    assert env.exec.phase == "goddess_propose_rule"
+    env.exec.buffered_goddess_rule = env.rules.r3
+    env.exec.propose_rule_commit_in_flight = True
+    env.fire_hook(life.shuffle_drinks + ":K2_ActivateAbility", env.new_uobj("ShClean", {"bIsActive": True}))
+    assert env.exec.phase == "round_settlement"
+    assert env.exec.active_seat is None
+    assert env.exec.buffered_goddess_rule is None
+    assert env.exec.propose_rule_commit_in_flight is False
+    assert env.exec.goddess_optional_window is not None and env.exec.goddess_optional_window.open is True
+
 
 # ============================================================================
 # Stage 3: Early goddess_turn during Player's glass pickup animation

@@ -1927,6 +1927,11 @@ function action_executor:set_phase(new_phase, opts)
         self.pending_shuffle_release_win_id = nil
         self.pending_shuffle_release_deadline = 0.0
     end
+    if new_phase == "player_turn" or new_phase == "player_select_glass" then
+        self.shuffle_anim_active = false
+        self.shuffle_ability = nil
+        self:flush_deferred_shuffle_visuals("phase_" .. tostring(new_phase))
+    end
     if opts.winner ~= nil then
         self.winner = opts.winner
     elseif new_phase ~= "match_over" then
@@ -8209,6 +8214,15 @@ function action_executor:execute_pure_battle_rematch(reason, opts)
     if is_valid(script_sub) then
         safe_call(script_sub, "AbortAll")
     end
+    -- Clear any lingering Title/SearchMode black camera fade left behind by AbortAll()
+    pcall(function()
+        local pc = safe_find_first("PlayerController")
+        local cam_mgr = is_valid(pc) and safe_prop(pc, "PlayerCameraManager", nil) or nil
+        if is_valid(cam_mgr) then
+            safe_call(cam_mgr, "StopCameraFade")
+            safe_call(cam_mgr, "SetManualCameraFade", 0.0, { R = 0.0, G = 0.0, B = 0.0, A = 1.0 }, false)
+        end
+    end)
     local search_sub = safe_find_first("BCS_SearchModeSubsystem")
     if is_valid(search_sub) then
         local ok_s, in_search = safe_call(search_sub, "IsInGamePhase")

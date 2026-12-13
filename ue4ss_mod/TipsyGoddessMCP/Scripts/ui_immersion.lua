@@ -958,7 +958,7 @@ function ui_immersion:ensure_overlay_mounted()
         local ok_s, slot = safe_call(canvas, "AddChildToCanvas", peek_border)
         if ok_s and is_valid(slot) then
             pcall(function()
-                slot:SetAnchors({ Minimum = { X = 0.5, Y = 0.08 }, Maximum = { X = 0.5, Y = 0.08 } })
+                slot:SetAnchors({ Minimum = { X = 0.5, Y = 0.135 }, Maximum = { X = 0.5, Y = 0.135 } })
                 slot:SetAlignment({ X = 0.5, Y = 0.5 })
                 slot:SetAutoSize(true)
             end)

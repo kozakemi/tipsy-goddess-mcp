@@ -4176,10 +4176,13 @@ function ui_immersion:tick_game_thread()
                     safe_call(self.chat_input, "SetKeyboardFocus")
                     self._chat_last_refocus_at = now
                 elseif mx >= (chat_rect.x + chat_rect.w - CHAT_SEND_PILL_W) then
-                    -- Clicking the right "发送" pill submits immediately (0ms)
-                    if cur_text ~= "" or self:chat_mode_allows_empty_submit() then
+                    -- Clicking the right "发送" / "开价" pill submits immediately (0ms);
+                    -- in deal mode always forward so empty 「买台词」 shows its validation toast.
+                    if cur_text ~= "" or self.chat_mode == "deal" or self:chat_mode_allows_empty_submit() then
                         self:handle_chat_commit(cur_text, 1)
-                        return
+                        if not self.chat_open then
+                            return
+                        end
                     end
                     safe_call(self.chat_input, "SetKeyboardFocus")
                     self._chat_last_refocus_at = now
@@ -5002,7 +5005,7 @@ function ui_immersion:show_fallback_subtitle(seat, text)
         SpecifiedColor = (seat == "player") and PLAYER_LINE_FG or WARM_FALLBACK_FG,
     })
     safe_call(self.fallback_text, "SetText", make_ftext(display))
-    safe_call(self.fallback_border, "SetVisibility", 0) -- Visible
+    safe_call(self.fallback_border, "SetVisibility", 3) -- HitTestInvisible: never block tabletop clicks
     self.fallback_hide_at = os.clock() + ((self.cfg.ui and self.cfg.ui.fallback_dialogue_duration_s) or 6.0)
     return true
 end
@@ -7665,7 +7668,7 @@ function ui_immersion:poll_directive_input(now)
         return
     end
     if self.chat_open or self.page_open or pure_battle_panel_open()
-        or self:is_any_modal_open() then
+        or self:is_any_modal_open() or self:is_game_menu_open() then
         self._dir_os_consumed = self._os_lmb_down_at
         self._dir_pc_prev = true
         self._dir_hover = nil
@@ -9528,7 +9531,9 @@ end
 
 function ui_immersion:render_deal_bill(view, now)
     local e, st = self._dl.e, self._dir_strip
-    local show = st.visible and not self:is_any_page_open() and not self._dir_panel.open and not self._dir_point
+    local show = st.visible and not self:is_any_page_open() and not self:is_any_modal_open()
+        and not pure_battle_panel_open() and not self:is_game_menu_open()
+        and not self._dir_panel.open and not self._dir_point
         and not self:is_directive_movie_active() and (view.phase == "player_turn" or view.phase == "player_choose_drinks")
     local compose = show and st.stage == "compose"
     local is_no_peek = compose and (self._deal.kind == "no_peek" or view.can_buy_no_peek == true)

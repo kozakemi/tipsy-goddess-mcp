@@ -487,7 +487,15 @@ def test_deal_compose_mouse_buttons_dialogue_dare_price_cancel_and_counter():
                 h.tick(0.2)
                 assert(e.deal_kind_dialogue.vis == 0 and e.deal_kind_dare.vis == 1,
                     "Chaos mode shows 买台词 and hides 逼推杯")
+                -- Clicking 开价 with empty text in 买台词 mode must show validation toast & stay open
+                ui.chat_input.text = ""
+                h.click_at(1320, 982)
+                assert(ui.chat_open == true and #exec.calls == 0,
+                    "empty dialogue 开价 click keeps compose open without submitting")
+                assert(ui.toast_text.text:find("写下你想听她说的话", 1, true) ~= nil,
+                    "empty dialogue 开价 click shows validation toast: " .. tostring(ui.toast_text.text))
                 ui.chat_input.text = "给我笑一个"
+                h.tick(0.15)
                 h.click_at(1320, 982) -- right-side 开价 pill
                 assert(ui.chat_open == false and #exec.calls == 1, "clicking 开价 submits deal")
                 assert(exec.calls[1].kind == "dialogue" and exec.calls[1].price == 100 and exec.calls[1].text == "给我笑一个")
@@ -501,6 +509,22 @@ def test_deal_compose_mouse_buttons_dialogue_dare_price_cancel_and_counter():
                 h.tick(0.3)
                 assert(e.bill_blocker.vis == 0 and e.deal_yes.vis == 0 and e.deal_no.vis == 0,
                     "counter bill and both buttons must be Visible (0)")
+                -- Esc Game Menu or modal MUST hide counter bill/blocker & suppress counter clicks
+                env.gm_open = true
+                h.tick(0.2)
+                assert(e.bill_blocker.vis == 1 and e.deal_yes.vis == 1 and e.deal_no.vis == 1,
+                    "Esc game menu hides deal bill_blocker and counter buttons")
+                h.click_at(1038, 854)
+                assert(#exec.calls == 1, "clicking under Esc game menu must not fire counter response")
+                env.gm_open = false
+                assert(ui:modal_input_acquire("modal_over_bill") == true)
+                h.tick(0.2)
+                assert(e.bill_blocker.vis == 1 and e.deal_yes.vis == 1 and e.deal_no.vis == 1,
+                    "modal overlay hides deal bill_blocker and counter buttons")
+                ui:modal_input_release("modal_over_bill")
+                h.tick(0.3)
+                assert(e.bill_blocker.vis == 0 and e.deal_yes.vis == 0 and e.deal_no.vis == 0,
+                    "counter bill returns after menu/modal closes")
                 h.tick(0.25)
                 h.click_at(1240, 854) -- 算了
                 assert(#exec.calls == 2 and exec.calls[2].name == "human_respond_deal_counter" and exec.calls[2].accept == false,
@@ -546,6 +570,10 @@ def test_small_round_chat_fab_visibility_styling_and_mouse_chat_flow():
                 h.tick(0.4)
                 assert(ui.chat_fab.vis == 0 and ui.host_widget.vis == 4,
                     "chat_fab Visible (0) on tabletop and host SelfHitTestInvisible (4)")
+                -- Fallback subtitle on the same overlay canvas MUST stay HitTestInvisible (3) so it never blocks clicks
+                assert(ui:show_fallback_subtitle("goddess", "测试字幕") == true)
+                assert(ui.fallback_border.vis == 3,
+                    "fallback_border must be HitTestInvisible (3) while overlay host is SelfHitTestInvisible (4)")
 
                 -- Hidden in 3D bar SearchMode
                 env.in_search = true

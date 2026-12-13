@@ -20,7 +20,7 @@ This specification defines the file-based Inter-Process Communication (IPC) prot
 4. **Zero Deadlock & Non-Blocking Async Guarantees**:
    - Connect-to-takeover / disconnect-to-restore via heartbeat lease in `control.json`.
    - Configurable turn timeout fallback (`fallback_turn` command from MCP server, plus Lua-side lease expiration watchdog if the MCP server crashes).
-   - Hell Mode optional shuffle window (`goddess_optional_window`), `peek()` notifications, and dialogue/chat are **asynchronous and non-blocking** (by default `shuffle_window_hold_seconds = 0.0`, never delaying the player's turn).
+   - The Hell Mode shuffle window runs asynchronously. If the Goddess is still deciding when the cups settle, Lua waits to publish `player_turn` until the window closes or the safety timer expires.
 5. **Defense-in-Depth Fog of War & Split Drink/Effect Isolation**:
    - Default `debug.omniscient = false` is propagated to Lua via `control.json`.
    - Base drink fields (`drink_id`, `drink_name`, `abv_default`, `tp`) are split from player-applied effect fields (`modifiers`, `effective_abv`, `effects`) so Goddess `peek()` in Hell Mode reveals ONLY the current base drink and NEVER leaks player-applied modifiers (e.g. `multiplier_x2` from 恶魔的祝福).
@@ -122,7 +122,7 @@ Updated on seat claim/release, mode/debug change, command enqueue, and every **2
 - `pure_battle_mode` (`bool`, default `false`): Continuous tabletop duel mode (entered via native Title Menu `"纯对战模式"` or `--pure-battle`; skips 3D bar exploration and loops cleanly back to the table on match end). **Does NOT enable fast-forward or auto-skip.**
 - `fast_forward` (`bool`, default `false`): Opt-in AI-vs-AI speed mode (`--fast-forward` or in-game `AI快进` toggle). Strictly decoupled from `pure_battle_mode`; when `false` (all human play), Lua MUST NOT call `SetFastForward(true)`, `pc:OnNext()`, `RequestSkip()`, or auto-click non-decision UI!
 - `goddess_can_peek` (`bool`, default `false`): Enable **Hell Mode** post-shuffle Goddess `peek()` (at most once per eligible turn; disabled on rule-selection and rule-active turns).
-- `shuffle_window_hold_seconds` (`float`, default `0.0`): Optional cap (seconds) to delay `player_turn` publish after shuffle so Goddess shuffle-window banter arrives first. `0.0` = strictly non-blocking.
+- `shuffle_window_hold_seconds` (seconds, default `0.0`) caps the wait once Lua is ready to publish `player_turn`. Values above `0.01` set the cap explicitly. Smaller values and `0.01` use the built-in 45-second cap.
 - `public_history` (`bool`, default `true`): Populate and expose A4 public tabletop history (`drink_history`, `special_drinks_drunk`, `tricks_used`, `reroll_cost`) to both seats.
 - `voice_enabled` (`bool`, default `true`): Enable official Femme Soule voice asset resolution & playback (`/Game/Bacchus/Audio/Voice/<asset>`).
 - `ui_settings_bridge_id` identifies the Lua session whose settings were acknowledged. It is null until the first snapshot.
@@ -310,12 +310,12 @@ When `debug.omniscient == false`:
 
 ### 5.2 Post-Shuffle Single-Peek Window (`goddess_optional_window`) & Rule-Turn Restriction
 
-- Opened by Lua immediately after `are_glasses_settled()` following shuffle (when `goddess_can_peek == true`, `/mcp/goddess` is active, and peeking is not blocked by a rule turn), **before** `player_turn` opens (so the player has not played any trick cards yet).
+- Lua may open the window during `ShuffleDrinksOnBoard` when the Hell Mode Goddess is active and peeking is allowed. Two consecutive live reads must show the same three hidden, unconsumed drinks at distinct positions. The usual post-shuffle path can open the window if the early check did not. Both paths share one opportunity per turn.
 - **Rule-turn peek restriction (`table.goddess_peek_blocked_reason`)**:
   - `table.goddess_peek_blocked_reason` (`"rule_selection_turn" | "rule_active_turn" | "no_peek_deal" | null`) is transparently exposed to **both** seats (and surfaced in turn briefs when non-null).
   - On any round where a Femme rule proposal was triggered/selected this cycle (`"rule_selection_turn"`) or any Femme rule is actively in effect (`"rule_active_turn"`, i.e. `goddess.active_rules` is non-empty), Lua MUST NOT open `goddess_optional_window` (`goddess_shuffle_window`), and both Lua and the MCP Server MUST reject `peek()` with `error_code = "PEEK_DISABLED_ON_RULE_TURN"`.
 - On unrestricted turns, Goddess may call `peek()` **at most once per turn**, strictly during `goddess_shuffle_window` (a 2nd `peek()` returns `ALREADY_PEEKED_THIS_TURN`; calling `peek()` during `goddess_turn` returns `PEEK_NOT_ALLOWED_IN_PHASE`; calling `peek()` after the window closes returns `WINDOW_CLOSED`).
-- When Goddess finishes the post-shuffle window via `pass_window`, `say_dialogue(..., wait_next=true)` (`close_shuffle_window: true`), or `peek(..., wait_next=true)` (`close_shuffle_window: true`) — or on safety timeout / Goddess disconnect / early human trick card — Lua immediately closes `goddess_optional_window` (`open = false`) and releases cleanly into `player_turn`.
+- `pass_window`, `say_dialogue(..., wait_next=true)`, `peek(..., wait_next=true)` and a successful window-bound `push_glass(..., wait_next=true)` close the window. An early close lets the animation finish. If the player turn is already waiting, it can proceed immediately. A timeout or Goddess disconnect also releases the wait.
 - Once closed, `peeked_by_goddess` is `false` on unconsumed glasses in `goddess_turn` (no live leak of post-shuffle player card mutations); Goddess relies on her frozen `goddess.shuffle_peek_memory` snapshot.
 
 ### 5.3 Public History (`public_history == true`)
@@ -343,6 +343,7 @@ When the user changes the relevant UMG settings, Lua increments `ui_settings.seq
 
 - Whenever the MCP Server ingests a snapshot with `ui_settings.seq > last_ui_settings_seq`, it immediately updates runtime `goddess_can_peek`, `pure_battle_mode`, and `fast_forward`, refreshes `/health`, and immediately rewrites `control.json` with `ui_settings_ack_seq = ui_settings.seq`.
 - After the first local change, Lua only accepts mode, speed and Pure Battle settings when `control.ui_settings_bridge_id == bridge_session_id` and `control.ui_settings_ack_seq >= local_ui_settings_seq`.
+- On a game-session change, the MCP server resets fast-forward and restores the startup value of `pure_battle_mode`. Selecting Native in the UI turns off Pure Battle. Normal title actions clear both toggles.
 
 ---
 
@@ -388,6 +389,13 @@ When the user changes the relevant UMG settings, Lua increments `ui_settings.seq
 
 v1.2 adds six mod actions (`play_hypnosis`, `choose_hypnosis_effect`, `offer_deal`, `respond_deal_counter`, `push_glass`, `respond_deal`). See §8.4.
 
+### Early Goddess decisions
+
+Lua can offer `goddess_propose_rule` during the end-of-turn or draw animation and `goddess_turn` during the player's glass pickup. Use the existing tools and decision IDs. An early success ACK can mean the choice is buffered for the native ability.
+
+- **Rules.** A change in candidate order or membership requires a fresh decision at handoff. The server checks numeric choices against the last list shown to the Goddess and sends the corresponding rule ID. On `STALE_DECISION`, refresh the turn before choosing again. A discarded proposal spends no cooldown and its unsent line cannot fulfill a dialogue constraint.
+- **Glasses.** Before native selection, Lua checks that the buffered glass is still on the tray, visible, unconsumed and permitted by the current directives. If it fails these checks, Lua re-evaluates the remaining choices.
+
 ### `peek` Command Validation & Execution in Lua Bridge & MCP Server
 
 1. If `control.goddess_can_peek` is `false` -> emit ACK `status = "error"`, `error_code = "PEEK_DISABLED"`.
@@ -396,7 +404,8 @@ v1.2 adds six mod actions (`play_hypnosis`, `choose_hypnosis_effect`, `offer_dea
 4. If `params.window == "shuffle"`:
    - Verify `goddess_optional_window.open == true` AND `goddess_optional_window.window_id == cmd.decision_id`.
    - If the player has already locked a glass / closed the window -> emit ACK `status = "error"`, `error_code = "WINDOW_CLOSED"`.
-   - Otherwise: set `table.goddess_peeked_this_turn.shuffle = true`, capture current base drinks (`index, position, drink_id, drink_name, abv_default, tp`) into `goddess.shuffle_peek_memory`, mark unconsumed glasses `peeked_by_goddess = true` (WITHOUT setting `effects_known_by_goddess`), emit public `goddess_peeked` (`data={window="shuffle"}`), show in-game peek notification banner + play `voice_asset_path` if `voice_enabled`, and emit ACK `status = "ok"`.
+   - Recheck the three unconsumed glasses, distinct positions and drink IDs. If incomplete, return `BOARD_STATE_UNSETTLED` without spending the peek. Retry only while the same window is open.
+   - On success, set `table.goddess_peeked_this_turn.shuffle = true`, capture the base drinks in `goddess.shuffle_peek_memory`, emit public `goddess_peeked` without drink contents and acknowledge the command. During the shuffle animation, defer the banner, push highlight, dialogue and voice until the glasses settle or player input begins.
 5. Calling `peek()` during `goddess_turn` (`params.window == "select"`) is disallowed under the single post-shuffle peek rule -> emit ACK `status = "error"`, `error_code = "PEEK_NOT_ALLOWED_IN_PHASE"`.
 
 ---
@@ -680,7 +689,7 @@ ACK `status = "error"` with one of these `error_code` values (`directives.lua` r
 | `DEAL_NOT_FOUND` | `deal_id` unknown or no longer awaiting this seat. |
 | `INVALID_PRICE` | Price `< 10`, or `counter_price <= price`. |
 | `INSUFFICIENT_COINS` | Price (or accepted counter price) exceeds `player.coins`. |
-| `BOARD_STATE_UNSETTLED` | Glasses not de-duplicated, more than 3, or position mapping not unique; nothing is consumed or charged. |
+| `BOARD_STATE_UNSETTLED` | The tray or position mapping is ambiguous. A peek also requires three unconsumed glasses with drink IDs. The failed action spends no peek, card or coins. |
 | `DIRECTIVE_VIOLATION` | The Goddess chose a glass outside `goddess_allowed_positions`. |
 | `WRONG_PHASE` | Command sent outside its legal phase. |
 

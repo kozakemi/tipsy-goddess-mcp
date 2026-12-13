@@ -1,5 +1,7 @@
 # RE-UE4SS Setup for *PUKEY GODDESS SHOT TRICK* (UE 5.8)
 
+> ⚠️ **Back up your save before installing or updating.** This mod can cause save corruption. Pure Battle's [automatic backup](../../README.md#save-protection) can help recover progress, but recovery isn't guaranteed, especially if other mods also change saves. Close the game and copy the entire `%USERPROFILE%\AppData\LocalLow\AllianceArts\PUKEY_GODDESS_SHOT_TRICK` folder to a separate location.
+
 ## Target Environment
 
 | Item | Verified Value |

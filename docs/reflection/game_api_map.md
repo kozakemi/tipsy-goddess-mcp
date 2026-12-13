@@ -325,20 +325,14 @@ All required UMG/Slate classes are present and reflected in UE 5.8 (`UMG.hpp`):
   1. Get `PC = UEHelpers.GetPlayerController()` (`ABP_PlayerController_MainGame_C`).
   2. Create a host `UUserWidget` via `UWidgetBlueprintLibrary:Create(PC, StaticFindObject("/Script/UMG.UserWidget"), PC)` (or `StaticConstructObject`), construct a `UCanvasPanel` and `UEditableTextBox` with outer = `hostWidget.WidgetTree`, assign `hostWidget.WidgetTree.RootWidget = canvas`, attach `editableTextBox` via `canvas:AddChildToCanvas(editableTextBox)`, position bottom-left/top-left via `UCanvasPanelSlot:SetAnchors` / `SetPosition` / `SetSize`, and mount with `hostWidget:AddToViewport(999)` (high Z-order above MainGame HUD).
   3. Hold strong references to the created widgets in a persistent Lua table AND guard against GC (recreate on map travel if `not widget:IsValid()`).
-- **Focus, Input Isolation & Windows CJK IME Considerations**:
-  - **Toggle hotkey** (e.g. `T` or `Enter` when not in menu; configurable, distinct from `F8` takeover pause hotkey):
-    1. Show chat container (`SetVisibility(0)` = `Visible`).
-    2. **Lock game/menu input** so typing `W/A/S/D`, `1-4`, `Space`, or `Esc` never triggers `BP_PlayerController_MainGame` or `UUINavWidget` actions:
-       - Call `UBCS_InputLockSubsystem:AcquireLock(owner, FName("TipsyMCP_Chat"), 0.0)` (`Bacchus.hpp` L4825), AND
-       - Call `UWidgetBlueprintLibrary:SetInputMode_UIOnlyEx(PC, editableTextBox, 0 --[[DoNotLock]], true)` (`UMG.hpp` L2332), AND
-       - Set `PC.bShowMouseCursor = true`, then `editableTextBox:SetKeyboardFocus()`.
-    3. **Windows CJK IME Support**:
-       - UE5 Slate's `SEditableTextBox` natively integrates Windows TSF/IMM IME composition when keyboard focus is set via `SetKeyboardFocus()` + `SetInputMode_UIOnlyEx`.
-       - **CRITICAL IME Pitfall**: Never intercept raw `Key.RETURN` via `RegisterKeyBind` while the box is focused! Pressing `Enter` during Chinese/Japanese IME composition confirms the IME candidate string, NOT chat submission. Instead, rely strictly on `UEditableTextBox.OnTextCommitted` (or poll `HasKeyboardFocus()` + `ClearKeyboardFocusOnCommit = true`, checking `CommitMethod == 1` [`ETextCommit::OnEnter`] — Slate only fires `OnEnter` when Enter is pressed *outside* an active IME composition!).
-       - Also check `CommitMethod == 3` (`ETextCommit::OnCleared` / Escape) to cancel and close the input box cleanly.
-    4. **On Commit / Cancel**:
-       - Read `msg = editableTextBox:GetText():ToString()`, clear via `editableTextBox:SetText(FText(""))`, hide widget (`SetVisibility(1)` = `Collapsed`), release `UBCS_InputLockSubsystem:ReleaseLocksByOwner(owner, FName("TipsyMCP_Chat"))`, and restore `UWidgetBlueprintLibrary:SetInputMode_GameAndUIEx(PC, nil, 0, false, false)` + `UWidgetBlueprintLibrary:SetFocusToGameViewport()`.
-       - Append `{ chat_id = next_id, sender = "human", text = msg, timestamp = os.time() }` to `human_chat_events` in the next `state_*.json` snapshot!
+- **Tabletop chat and deal controls** (see [player controls](../../README.md#table-controls))
+  1. Click the bottom-left 「说」 button or press `T` to open chat. The purple outline indicates that Hypnosis is playable. Click the target label or press `F7` to cycle recipients. Only 「用催眠卡发送」 spends a card.
+  2. The bottom-right 「买闭眼」 or 「吧台交易」 button and `B` open the same deal editor. The bill handles price, type and cancel clicks before the chat bar handles outside clicks. 「开价」 submits the offer. 「成交」 and 「算了」 answer a counteroffer.
+  3. `sync_overlay_host_visibility()` uses `SelfHitTestInvisible` while the chat bar or round button is visible and `HitTestInvisible` otherwise. The separate deal layer intercepts clicks on the bill so they cannot select a glass behind it.
+- **Focus and input**
+  1. Acquire a time-limited `UBCS_InputLockSubsystem` lock, retain its handle, call `SetInputMode_GameAndUIEx`, show the cursor and focus the text box.
+  2. The Enter binding samples the text again after 60 ms. If an IME commit changed the text, keep editing. The send button submits immediately.
+  3. On close, release the lock by handle. If that fails, release by the original owner and reason only while the owner is valid. Restore `GameOnly` with a hidden cursor in active 3D exploration outside the menu, or when the cursor was originally hidden. Mouse-driven scenes retain `GameAndUI`. Restore viewport focus so `E` can interact again.
 
 ---
 
@@ -487,16 +481,18 @@ When `pure_battle_mode == true`, auto-advance these non-duel/interactive transit
 - **Native Menu Buttons** (`UWB_UINavButton_UseImage_C : UUINavComponent`, `/Game/Bacchus/Art/UI/UINav/WB_UINavButton_UseImage.WB_UINavButton_UseImage_C`, `WB_UINavButton_UseImage.hpp`):
   - `Button_NewGame` (+0x05A0), `Button_Continue` (+0x05D0), `Button_Challenge` (+0x05D8), `Button_Setting` (+0x0598), `Button_Credits` (+0x05C8), `Button_Exit` (+0x05B0).
   - Container panel: `wb_title.Button_Continue:GetParent()` (or `Button_NewGame:GetParent()`).
-- **Injection & Launch Recipe**:
-  1. Construct a sibling `UWB_UINavButton_UseImage_C` via `WidgetBlueprintLibrary:Create(pc, wb_title.Button_Continue:GetClass(), pc)`, clone `In Width Override` (+0x0CA0), `In Height Override` (+0x0CA4), `FontSize` (+0x0CA8), `Button Style` (+0x0910), and `TextDefaultColor`/`TextNavigatedColor` from `Button_Challenge`/`Button_Continue`, call `:SetText(FText("纯对战模式"))`, and add it to the menu panel matching `Button_Continue.Slot` padding.
-  2. Click `"纯对战模式"` (`pure_btn.NavButton` +0x0328): set `pure_battle_mode = true`, `fast_forward = false`, bump `ui_settings_seq`, and launch `LV_Sandbox_MainGame` via native `wb_title:BndEvt__WB_Title_Button_Continue_K2Node_ComponentBoundEvent_6_OnPressedEvent__DelegateSignature()` (when `progressSub:DoesSaveDataExist()`) or `wb_title["Start New Game"](wb_title)` (no save).
-  3. Hook `BndEvt__WB_Title_Button_Continue_...`, `Button_NewGame_...`, and `Button_Challenge_...` to force `pure_battle_mode = false` & `fast_forward = false` (unless forced by headless CLI flags), keeping Story/Challenge 100% vanilla.
+- **Title actions**
+  1. The injected 「模式与纯对战」 button opens the settings page. Select 「开始纯对战」 to launch from the title screen. For the native button style, see `In Width Override` (+0x0CA0), `In Height Override` (+0x0CA4), `FontSize` (+0x0CA8), `Button Style` (+0x0910), `TextDefaultColor` and `TextNavigatedColor`.
+  2. `launch_pure_battle_from_title()` first calls `begin_pure_battle_disk_guard()`. On success it enables Pure Battle, clears fast-forward and invokes native Continue or Start New Game. The launch flag distinguishes this path from normal title actions.
+  3. The native Continue, New Game and Challenge buttons and their progress-subsystem hooks (`PrepareNormalContinueFromTitle`, `ResetProgressForNewGame`, `StartChallengeFromTitle`) close the previous guard and clear both toggles before normal play.
 
 ---
 
-## 10. True Pure Battle Mode Initialization (Save-Independent, Dynamic Loadout)
+## 10. Pure Battle initialization and save protection
 
-True Pure Battle Mode runs **100% in memory** (NEVER calling `AsyncSaveData()` and NEVER mutating PlayerLevel, Difficulty, SkillRanks, or Souls when `pure_battle_mode == false`), giving both seats full endgame mechanics with configurable difficulty, Goddess HP progression, and authentic soul loadouts. Neither Player nor Goddess stats are hardcoded constants — live snapshots expose `game.difficulty`, `game.pure_battle_config`, `player.level`, `player.hand_limit`, `player.initial_hand_count`, and per-card 1-based `rank` (`1..4`, where `4 = Lv.MAX`).
+> **Save protection.** The game can autosave temporary changes to player level, difficulty, skills and souls. Pure Battle keeps a backup to help restore story progress. Recovery can fail, especially if other mods write to the same file. See [backup locations and recovery steps](../../README.md#save-protection).
+
+Pure Battle applies the selected loadout to live objects. Snapshots expose `game.difficulty`, `game.pure_battle_config`, `player.level`, `player.hand_limit`, `player.initial_hand_count` and per-card `rank` (1–4).
 
 ### 10.1 Exact C++ Assets & UFunctions (`Bacchus.hpp`)
 - **Stage DataAssets** (5 assets verified live): `/Game/Bacchus/Gameplay/MainGame/Level/DA_GameLevel_01` .. `DA_GameLevel_05` (`UBCS_GameLevelDataAsset`).
@@ -509,7 +505,7 @@ True Pure Battle Mode runs **100% in memory** (NEVER calling `AsyncSaveData()` a
   - `SetCurrentGameLevel(int32)` (`4` for Fixed mode, `5` for Endless mode), `SetCurrentRoundIndex(int32)`, `GetGameLevelData(int32)`.
   - `UnlockDrink(UBCS_DrinkDataAsset*)` (`DA_Drink_0010`..`0110`), `RefreshEffectiveAlcoholMax()`, `HandleSoulModifiersChanged()`, `ResetLP()`, `SetCoin(int32)`, `ResetCurrentSkillItemsToInitial()`.
   - `GetDifficulty()` / `EBCS_Difficulty` (`0 = Normal 【纯饮】`, `1 = Hard 【加浓】`).
-  - **Never call `AsyncSaveData()`** in Pure Battle Mode so disk saves stay untouched.
+  - The `AsyncSaveData()` hook schedules a disk check while the guard is active. `IsSaving()` defers restoration until the engine finishes writing.
 - **`UBCS_SoulSubsystem`** (`Bacchus.hpp` L6143–6209):
   - `SetDisableAutoLevelAdvance(true)` — Pure Battle controls stage/round deterministically.
   - `DebugClearAll()` + `AcquireSoul(FName SoulID)` (ONLY when `pure_battle_mode == true`):
@@ -524,6 +520,12 @@ True Pure Battle Mode runs **100% in memory** (NEVER calling `AsyncSaveData()` a
 4. Configure Goddess HP dual mode:
    - **`fixed`**: `SetCurrentGameLevel(4)` (full 16 Femme rules), compute `effective_fam_max = round(goddess_fixed_hp * (hard ? 1.5 : 1.0))` (presets `48 / 78 / 108 / 138 / 168`), enforce identically across all rematches, and `ResetLP()` each match.
    - **`endless`**: `SetCurrentGameLevel(5)` (99-round `DA_GameLevel_05` ladder), initialize `endless_round_idx` from `endless_start_round` (if `> 0`) or first round with `FamAlcoholMax >= endless_start_hp`, advance `+1` on `bartender_busted`, hold on `player_busted` while candles `> 0`, and reset to start + `ResetLP()` on `game_over`.
-5. Run atomic `End() -> Reset() -> Start(false)`, then re-assert `Bartender.DrinkerStatus:SetAlcoholMax(effective_fam_max)` and sync `Player.DrinkerStatus:SetAlcoholMax(prog:GetAlcoholMax())` post-start (and on `GA_MainGameState_Start_C:K2_ActivateAbility`) so `PendingNextRoundSoulIDs -> ActiveRoundTotals` and custom fixed/hard Goddess HP both take exact effect.
+5. Run `End() → Reset() → Start(false)`, then reapply `Bartender.DrinkerStatus:SetAlcoholMax(effective_fam_max)` and `Player.DrinkerStatus:SetAlcoholMax(prog:GetAlcoholMax())` after startup and on `GA_MainGameState_Start_C:K2_ActivateAbility`. A temporary `in_match = false` during the transition from `ForceEndSearch` to `Start` preserves the pending rematch and endless round.
+
+### 10.3 Save guard lifecycle
+
+- Before applying the loadout, record whether `GameData.sav` existed, back up its bytes if present and create `pb_save_guard_dirty.flag` in the IPC directory. Capture the live progress separately, including search state and story snapshots.
+- On exit, attempt to restore the saved state. At native title entry, `close_pure_battle_for_title()` retires the disk guard. Queued callbacks compare guard identity before writing, so an old callback cannot restore over a new story session.
+- On startup, `existed=1` requests recovery from the backup and `existed=0` requests removal of a save created during Pure Battle. If a title handoff cannot finish safely, the mod tries to write `manual_recovery`. This marker blocks both automatic recovery and reuse of the backup until the player checks the files.
 
 

@@ -58,7 +58,7 @@
      - **`"reroll"`**（更改）：支付当前 `table.reroll_cost` 硬币（见第 3.2 节涨价规则）重新抽取 3 瓶新酒，硬币足够时可连续多次更改。
    - 随后进入 **洗杯阶段（`GA_MainGameState_ShuffleDrinksOnBoard`）**：3 只酒杯被打乱位置并隐藏内容物（洗杯前确认的 3 瓶酒池仍以无序清单保留在 `table.dealt_drinks` 中）。
 2. **洗杯后女神单次感知窗口（仅地狱模式 `goddess.can_peek = true` 且非规则禁用轮次）**：
-   - 洗杯落位后、玩家尚未对酒使用任何酒诡卡之前，若本轮**不属于梵诡规则选取轮次（`rule_selection_turn`）且当前无任何正在生效的梵诡规则（`rule_active_turn`，即 `goddess.active_rules` 为空）**，且未成交「不许偷看」，则向女神开放 `goddess_shuffle_window`（每回合最多调用 1 次 `peek()`，完成后立刻关闭并正常进入玩家回合；若处于规则选取或规则生效轮次则跳过该窗口直接进入玩家回合，详见第 7.3 节）。
+   - 三杯原酒的位置确定后、玩家出牌前，女神可在 `goddess_shuffle_window` 中偷看一次。窗口可能在洗杯动画结束前开启。选规则、已有规则生效或「买闭眼」成交的桌次跳过此窗口，详见第 7.3 节。
 3. **玩家回合：出牌与选杯（`phase: "player_turn"` / `"player_select_glass"`）**：
    - 对应内部状态 `GA_MainGameState_SelectTrickCard` 与 `GA_MainGameState_SelectGlassPlayer`。
    - 玩家可在选杯前打出任意张满足条件的酒诡卡（`play_trick_card(card_index, target_glass?)`），或直接调用 `select_glass(glass_index)` 跳过出牌进入选杯。
@@ -229,14 +229,14 @@
   - 在 **梵诡规则选取轮次（`rule_selection_turn`）** 以及 **任意梵诡规则正在生效的轮次（`rule_active_turn`，即 `goddess.active_rules` 非空）**，以及「不许偷看」已成交的这一桌（`no_peek_deal`），女神均**不可调用 `peek()`**。
   - 上述禁用轮次中，系统不开放 `goddess_shuffle_window`；若仍调用 `peek()` 将返回错误码 **`PEEK_DISABLED_ON_RULE_TURN`**；同时双方状态快照中的 **`table.goddess_peek_blocked_reason`**（值为 `"rule_selection_turn"`、`"rule_active_turn"` 或 `"no_peek_deal"`，允许感知轮次为 `null`）及回合简报均透明显示禁用原因。
 - **唯一感知窗口（非规则禁用轮次、洗杯混淆后、玩家未用牌前）**：
-  - **洗杯后窗口（`goddess_shuffle_window`，`window: "shuffle"`）**：在允许感知的回合洗杯完成、**玩家尚未对酒使用任何酒诡卡之前**开启。女神可在此窗口调用最多 1 次 `peek()` 感知洗杯后各未饮用酒杯的基础酒水种类，并可选择同步或随后发言（或直接调用 `pass_window()` 跳过）。
-  - 女神完成该窗口操作后（如 `say_dialogue(..., wait_next=true)`、`pass_window(wait_next=true)` 或 `peek(..., wait_next=true)`），窗口立刻关闭并**正常进入玩家回合（`player_turn`）**。
+  - **洗杯后窗口（`goddess_shuffle_window`，`window: "shuffle"`）** 在三杯位置确定后开放。按工具返回的窗口行动，无需等待画面提示。若杯位或酒水信息不完整，`peek()` 返回 `BOARD_STATE_UNSETTLED`，不消耗机会。仅在同一窗口仍开放时重试。
+  - 调用 `pass_window()`，或用 `wait_next=true` 完成偷看、推杯或发言，都会关闭窗口。若此时还在洗杯，玩家等动画结束后再操作。
   - 本次感知记录洗杯时刻 3 杯的快照并保存于 `goddess.shuffle_peek_memory`；**之后进入玩家回合与女神回合后均不可再感知**（在 `goddess_turn` 调用 `peek()` 会返回 `PEEK_NOT_ALLOWED_IN_PHASE`，同一回合重复调用会返回 `ALREADY_PEEKED_THIS_TURN`）。若玩家随后使用酒诡卡（如调换、再洗、改变酒水、翻倍等），`shuffle_peek_memory` 不会自动更新，桌面上未饮用酒杯在 `goddess_turn` 中保持战争迷雾。
 - **感知信息边界**：
   - **可见**：洗杯后感知那一刻桌面上各未饮用酒杯的**基础酒水种类**（`drink_id`、`drink_name`、`abv_default` 与 `position`）。
   - **不可见**：玩家随后通过酒诡卡造成的任何改动、附加的卡牌效果与倍率（如「恶魔的祝福」产生的 `modifiers` 与 `effective_abv`），以及玩家「查验」查出的结果。
 - **公开通知机制（零数值代价）**：
-  - 只要女神调用了 `peek()`，系统会**立刻**向玩家推送公开事件 `goddess_peeked`（`window: "shuffle"`，不泄露具体酒水内容）、在游戏桌面上方显示提示条并播放提示语音，同时更新双方可见状态 `table.goddess_peeked_this_turn: {shuffle: bool, select: false}`。
+  - 偷看成功后，系统立即发出公开事件 `goddess_peeked`（不含酒水内容），并更新双方可见的 `table.goddess_peeked_this_turn.shuffle`。动画期间发生的偷看，等杯子落稳或玩家开始操作时再显示粉红眼睛、横幅和相关台词。
   - 系统保证“是否调用了 `peek()`”的通知完全真实；而双方通过 `dialogue` / `say_dialogue` / `human_chat` 发送的口头发言内容真假不受系统限制。
 
 ### 7.4 调试上帝视角、语音与防死锁机制

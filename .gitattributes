@@ -6,4 +6,6 @@
 
 # Binary runtime media & image assets
 *.png binary
+*.jpg binary
+*.gif binary
 *.mp4 binary

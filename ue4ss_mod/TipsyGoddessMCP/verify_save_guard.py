@@ -384,9 +384,14 @@ def run_save_guard_suite(lua) -> None:
                 }})
                 ex:execute_pure_battle_rematch("init_pure_battle", {{ reset_endless = true }})
                 assert(fades_stopped == 0 and not world_visible, "do not clear the outgoing camera")
+                local stop = camera.StopCameraFade
+                camera.StopCameraFade = function() error("camera still changing") end
+                ex:restore_pure_battle_view()
+                assert(world_visible and fades_stopped == 0, "world rendering restored independently")
+                camera.StopCameraFade = stop
                 ex:set_phase("player_turn")
                 ex:set_phase("player_select_glass")
-                assert(fades_stopped == 1 and world_visible, "clear the new table transition only once")
+                assert(fades_stopped == 1 and world_visible, "retry the failed transition, then leave later fades alone")
                 ex:set_phase("round_settlement")
                 R.pb_plvl = current_player_level
                 R.pb_stage_fixed = current_game_level

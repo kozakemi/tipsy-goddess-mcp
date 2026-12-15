@@ -1340,7 +1340,7 @@ function action_executor:set_phase(new_phase, opts)
         self.pending_shuffle_release_deadline = 0.0
     end
     if new_phase == "player_turn" or new_phase == "player_select_glass" then
-        self:restore_pure_battle_view()
+        if changed then self:restore_pure_battle_view() end
         self.shuffle_anim_active = false
         self.shuffle_ability = nil
         self:flush_deferred_shuffle_visuals("phase_" .. tostring(new_phase))
@@ -6806,15 +6806,16 @@ function action_executor:restore_pure_battle_view()
     if not is_valid(pc) then return end
     local camera = safe_prop(pc, "PlayerCameraManager", nil)
     if not is_valid(camera) then return end
-    self.pending_view_match = nil
     local gs = safe_static_find("/Script/Engine.Default__GameplayStatics")
     local read, enabled = safe_call(gs, "GetEnableWorldRendering", pc)
+    local rendering = read and enabled == true
     if read and enabled == false then
-        safe_call(gs, "SetEnableWorldRendering", pc, true)
+        rendering = safe_call(gs, "SetEnableWorldRendering", pc, true)
     end
     local cleared = safe_call(camera, "StopCameraFade")
-    self:log(string.format("[PureBattle] Table view ready (world_rendering=%s, fade_stopped=%s)",
-        tostring(enabled), tostring(cleared)))
+    if rendering and cleared then self.pending_view_match = nil end
+    self:log(string.format("[PureBattle] Table transition (rendering_before=%s, rendering_ok=%s, fade_stopped=%s)",
+        read and tostring(enabled) or "unknown", tostring(rendering), tostring(cleared)))
 end
 
 function action_executor:schedule_pure_battle_rematch(reason, override_delay_ms)

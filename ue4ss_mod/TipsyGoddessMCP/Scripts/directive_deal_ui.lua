@@ -186,7 +186,6 @@ return function(deps)
             return false
         end
         -- Consume any concurrent mouse edge so B key and mouse click each trigger strictly once.
-        self._dir_os_consumed = self._os_lmb_down_at
         self._dir_pc_prev = true
         self._dir_last_fire = os.clock()
         self:mask_deal_hand(true)
@@ -326,7 +325,6 @@ return function(deps)
             return false
         end
         self._dir_last_fire = os.clock()
-        self._dir_os_consumed = self._os_lmb_down_at
         local res = self:call_executor("human_respond_deal_counter", accept == true, current.deal_id)
         if res.ok == true then
             self._deal.shown_counter = nil

@@ -1994,12 +1994,7 @@ def _run_menu_entry_suite(lua) -> list[str]:
                     end
                     pc.IsInputKeyDown = function(_, k) return key_down[key_id(k)] == true end
                     pc.WasInputKeyJustPressed = function(_, k)
-                        local id = key_id(k)
-                        if key_just[id] == true then
-                            key_just[id] = false
-                            return true
-                        end
-                        return false
+                        return key_just[key_id(k)] == true
                     end
                     local function pulse_key(ue_name)
                         key_just[ue_name] = true
@@ -2197,10 +2192,9 @@ def _run_menu_entry_suite(lua) -> list[str]:
                     click(974, 523)
                     assert(ipc_client.ui_settings_seq == before+1, "clicking the selected column is idempotent")
                     mouse.vx = 570
-                    ui._os_lmb_down_at = fake_now
                     fake_now = fake_now + 0.5
                     tick(0.05)
-                    assert(ipc_client:get_goddess_mode() == "hell", "ignore stale OS click")
+                    assert(ipc_client:get_goddess_mode() == "hell", "released button cannot select another column on cursor movement")
                     click(1450, 380)
                     assert(page.guide.title.txt.text == "催眠牌" and page.rows["guide:hyp"].hidden, "open hypnosis guide")
                     local function is_pink(widget)

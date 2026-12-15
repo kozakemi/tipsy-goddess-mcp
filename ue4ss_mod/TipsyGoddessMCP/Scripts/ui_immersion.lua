@@ -171,8 +171,8 @@ local PAGE_LAYOUT = {
 }
 -- Native gray "ragged" menu button Blueprint (used only for cloning into native menus)
 local NATIVE_BUTTON_CLASS_PATH = "/Game/Bacchus/Art/UI/UINav/WB_UINavButton_UseImage.WB_UINavButton_UseImage_C"
--- An OS-level LMB press (UE4SS key bind) counts as a click for this long
-local OS_CLICK_WINDOW_S = 0.25
+-- Do not apply the click that opened a page to one of its rows.
+local PAGE_ARM_DELAY_S = 0.25
 local PAGE_REPEAT_GUARD_S = 0.45
 
 local DEFAULT_PEEK_LINES_SHUFFLE = {
@@ -242,16 +242,7 @@ local function make_ftext(str)
     return s
 end
 
-local function make_fname(str)
-    local s = tostring(str or "")
-    if FName ~= nil then
-        local ok, fn = pcall(FName, s)
-        if ok and fn ~= nil then
-            return fn
-        end
-    end
-    return s
-end
+local make_fname = state_reader.make_fname_safe
 
 -- ============================================================================
 -- UTF-8 helpers (Lua 5.4 utf8 library; NEVER split CJK / emoji by bytes)
@@ -464,7 +455,6 @@ function ui_immersion.new(cfg, ipc_client, launcher)
     self._chat_fab_visible = false
     self._chat_fab_hover = false
     self._chat_fab_appeared_at = -10.0
-    self._chat_fab_os_consumed = nil
     self._chat_fab_pc_prev = false
     self._chat_fab_last_fire = -10.0
     self._chat_fab_armed_at = 0.0
@@ -833,7 +823,6 @@ function ui_immersion:on_overlay_lost()
     self._chat_fab_visible = false
     self._chat_fab_hover = false
     self._chat_fab_appeared_at = -10.0
-    self._chat_fab_os_consumed = nil
     self._chat_fab_pc_prev = false
     self._chat_fab_last_fire = -10.0
     self._chat_fab_armed_at = 0.0
@@ -2567,8 +2556,6 @@ function ui_immersion:modal_input_acquire(key, opts)
         end
         pcall(function() pc.bShowMouseCursor = true end)
     end
-    -- Always guarantee the OS-level LMB key bind is active for ANY modal page (including Pure Battle tab opened first)
-    self:ensure_os_mouse_bind()
     self:log(string.format("Modal input acquired by '%s' (pre_cursor=%s keep_input=%s)",
         key, tostring(pre), tostring(self._modal_keep_input)))
     return true
@@ -3081,12 +3068,6 @@ end
 -- Every LMB press while a page is open logs ONE throttled [PageClick] diagnostics line.
 -- ============================================================================
 
-function ui_immersion:ensure_os_mouse_bind()
-    -- Intentionally GameThread-only: do NOT call RegisterKeyBind(LEFT_MOUSE_BUTTON) off the game thread.
-    self._os_mouse_bound = true
-    return true
-end
-
 function ui_immersion:get_wll()
     if not is_valid(self._wll) then
         self._wll = safe_static_find("/Script/UMG.Default__WidgetLayoutLibrary")
@@ -3180,19 +3161,8 @@ function ui_immersion:poll_page(page, now, on_click)
     if page == nil then
         return
     end
-    if not self._os_mouse_bound then
-        self:ensure_os_mouse_bind()
-    end
-    -- LMB signals (100% GameThread via APlayerController; optional _os_lmb_down_at kept for offline tests)
     local pc_down, pc_edge = self:poll_lmb_edge(page._pc_lmb_prev == true)
     page._pc_lmb_prev = pc_down
-    local os_edge = false
-    local os_at = self._os_lmb_down_at
-    if os_at ~= nil and os_at ~= page._os_consumed then
-        page._os_consumed = os_at
-        local age = now - os_at
-        os_edge = age >= -0.05 and age <= OS_CLICK_WINDOW_S
-    end
 
     -- Hover sources
     local cw, ch = self:get_canvas_size(now)
@@ -3203,7 +3173,7 @@ function ui_immersion:poll_page(page, now, on_click)
         cw, ch = 1920, 1080
     end
     guide.animate(page, now)
-    local need_geo = os_edge or pc_edge or (now - (page._geo_at or -10)) >= 0.5
+    local need_geo = pc_edge or (now - (page._geo_at or -10)) >= 0.5
     local px, py = nil, nil
     if need_geo then
         page._geo_at = now
@@ -3238,7 +3208,7 @@ function ui_immersion:poll_page(page, now, on_click)
             if e.kind == "bar" or e.kind == "bar_button" or e.kind == "button" then
                 repaint_entry(e, hovered, now)
             end
-            if os_edge or pc_edge then
+            if pc_edge then
                 diag[#diag + 1] = string.format("%s:l%d/s%d/g%d/p%d[%s|%s]", tostring(e.id),
                     lay_hit and 1 or 0, slate_hov and 1 or 0, geo_hit and 1 or 0, pressed and 1 or 0,
                     fmt_rect(r), fmt_rect(e._geo_rect))
@@ -3253,19 +3223,19 @@ function ui_immersion:poll_page(page, now, on_click)
         safe_call(page.desc_txt, "SetText", make_ftext(desc))
     end
 
-    if os_edge or pc_edge then
+    if pc_edge then
         self:log_throttled("page_click_diag", string.format(
-            "[PageClick] pc_lmb=%s os_lmb=%s mouse=(%s,%s) plat=(%s,%s) canvas=(%s,%s) hits=[%s]",
-            tostring(pc_edge), tostring(os_edge), tostring(mx), tostring(my), tostring(px), tostring(py),
+            "[PageClick] pc_lmb=%s mouse=(%s,%s) plat=(%s,%s) canvas=(%s,%s) hits=[%s]",
+            tostring(pc_edge), tostring(mx), tostring(my), tostring(px), tostring(py),
             tostring(cw), tostring(ch), table.concat(diag, " ")), 0.3)
     end
 
     local fire = pressed_entry
-    if fire == nil and (os_edge or pc_edge) and hovered_entry ~= nil then
+    if fire == nil and pc_edge and hovered_entry ~= nil then
         fire = hovered_entry
     end
     if not fire or now < page._armed_at then return end
-    -- Slate, the controller and the OS may report one press on different frames.
+    -- Slate and the controller may report one press on different frames.
     -- Extend the guard on repeat clicks without blocking the next distinct row.
     local guard = (fire.variant == "glass" or fire.id:sub(1,6) == "guide:") and .17 or PAGE_REPEAT_GUARD_S
     local repeated = now - (fire.last_press_at or -10) < guard
@@ -3283,9 +3253,8 @@ function ui_immersion:arm_page(page)
     if page == nil then
         return
     end
-    page._os_consumed = self._os_lmb_down_at
     page._pc_lmb_prev = true
-    page._armed_at = os.clock() + OS_CLICK_WINDOW_S
+    page._armed_at = os.clock() + PAGE_ARM_DELAY_S
     page._desc_shown = nil
     for _, e in ipairs(page.buttons or {}) do
         e.was_pressed = true
@@ -3601,7 +3570,6 @@ function ui_immersion:open_ai_settings_page(opts)
     if keep == nil then
         keep = (self._gm_visible == true) or (self:is_any_modal_open() and self._modal_keep_input)
     end
-    self:ensure_os_mouse_bind()
     self.page_open = true
     self:modal_input_acquire("ai_settings", { keep_input_mode = keep == true })
     self:arm_page(self.page)
@@ -3870,13 +3838,11 @@ function ui_immersion:_open_chat_input_impl()
     end
     pcall(function() pc.bShowMouseCursor = true end)
     safe_call(self.chat_input, "SetKeyboardFocus")
-    self:ensure_os_mouse_bind()
 
     self.chat_open = true
     self.chat_had_focus = false
     self.chat_opened_at = os.clock()
     self.chat_focus_retries = 0
-    self._chat_lmb_at = self._os_lmb_down_at or 0
     self._chat_pc_lmb_prev = true
     self._chat_last_click_at = self.chat_opened_at
     self._chat_enter_pending = nil
@@ -3947,7 +3913,6 @@ function ui_immersion:close_chat_input(opts)
     self._chat_last_text_change_at = 0
     self._chat_last_refocus_at = 0
     -- Arm the small round chat button briefly so an outside-click over its corner never reopens chat
-    self._chat_fab_os_consumed = self._os_lmb_down_at
     self._chat_fab_pc_prev = true
     self._chat_fab_armed_at = os.clock() + 0.20
     self:sync_overlay_host_visibility()
@@ -4135,14 +4100,9 @@ function ui_immersion:tick_game_thread()
         end
 
         -- Clicking outside the chat bar immediately closes it; clicking left pill cycles target; clicking right pill sends!
-        local lmb_at = self._os_lmb_down_at or 0
-        local os_click = lmb_at > (self._chat_lmb_at or 0)
-        if os_click then
-            self._chat_lmb_at = lmb_at
-        end
         local pc_down, pc_click = self:poll_lmb_edge(self._chat_pc_lmb_prev == true)
         self._chat_pc_lmb_prev = pc_down
-        if (os_click or pc_click) and elapsed >= 0.12 and (now - (self._chat_last_click_at or -10.0)) >= 0.08 then
+        if pc_click and elapsed >= 0.12 and (now - (self._chat_last_click_at or -10.0)) >= 0.08 then
             self._chat_last_click_at = now
             local cw, ch = self:get_canvas_size(now)
             local wll, pc = self:get_wll(), self:get_cached_pc()
@@ -4461,18 +4421,13 @@ function ui_immersion:tick_chat_fab(now)
         if is_valid(self.chat_fab) then
             self:set_widget_vis(self.chat_fab, "chat_fab", 1)
         end
-        self._chat_fab_os_consumed = self._os_lmb_down_at
         self._chat_fab_pc_prev = self:get_lmb_active()
         return
     end
 
     if not was_visible then
         self._chat_fab_appeared_at = now
-        self._chat_fab_os_consumed = self._os_lmb_down_at
         self._chat_fab_pc_prev = self:get_lmb_active()
-    end
-    if not self._os_mouse_bound then
-        self:ensure_os_mouse_bind()
     end
 
     local cw, ch = self:get_canvas_size(now)
@@ -4500,20 +4455,12 @@ function ui_immersion:tick_chat_fab(now)
     self:set_widget_opacity(self.chat_fab, "chat_fab", target_op)
     self:set_widget_vis(self.chat_fab, "chat_fab", 0) -- Visible: absorbs clicks on its small circle
 
-    local os_edge = false
-    local os_at = self._os_lmb_down_at
-    if os_at ~= nil and os_at ~= self._chat_fab_os_consumed then
-        self._chat_fab_os_consumed = os_at
-        local click_age = now - os_at
-        os_edge = click_age >= -0.05 and click_age <= OS_CLICK_WINDOW_S
-    end
     local pc_down, pc_edge = self:poll_lmb_edge(self._chat_fab_pc_prev == true)
     self._chat_fab_pc_prev = pc_down
 
-    if (os_edge or pc_edge) and hovered and now >= (self._chat_fab_armed_at or 0.0)
+    if pc_edge and hovered and now >= (self._chat_fab_armed_at or 0.0)
         and (now - (self._chat_fab_last_fire or -10.0)) >= 0.25 then
         self._chat_fab_last_fire = now
-        self._dir_os_consumed = self._os_lmb_down_at
         self._dir_pc_prev = true
         self:open_chat_input()
     end
@@ -5119,7 +5066,7 @@ end
 -- All UMG work is pcall/safe_call guarded; a failure only logs. The layer is its own UUserWidget
 -- (ZOrder cfg.ui.directive_z_order, default 996: above the overlay 995, below the settings pages 997).
 -- Clicks use the same robust path as the modal pages: explicit canvas-unit rects vs
--- GetMousePositionOnViewport + the OS LMB key bind (never UButton IsPressed alone).
+-- GetMousePositionOnViewport + the player controller mouse edge (never UButton IsPressed alone).
 -- Deal UI copy NEVER contains the word 催眠 (design §0 / §4.1): every deal string goes through deal_safe().
 -- P4 review of the前任 draft (all fixed in place below):
 --   1) Deal input and the hypnosis choice, targeting and presentation are exclusive.
@@ -5324,7 +5271,6 @@ function ui_immersion:init_directive_ui_state()
     self._dir_cast_note = nil
     self._dir_glass_pos = nil
     self._dir_glass_at = -10.0
-    self._dir_os_consumed = nil
     self._dir_pc_prev = false
     self._dir_hover = nil
     self._dir_last_fire = -10.0
@@ -5912,7 +5858,6 @@ function ui_immersion:ensure_directive_layer(now, force)
         return nil
     end
     self._dl = dl
-    self:ensure_os_mouse_bind()
     self:log(string.format("Mounted directive layer ZOrder=%d", z))
     return dl
 end
@@ -6871,7 +6816,6 @@ function ui_immersion:open_hypnosis_effect_panel(view)
         p.opened_at = os.clock()
         self:acquire_directive_lock()
         -- the click that opened it must not also hit a row
-        self._dir_os_consumed = self._os_lmb_down_at
         self._dir_pc_prev = true
         self._dir_last_fire = os.clock()
         self:log("Opened 催眠 choice panel")
@@ -7021,7 +6965,6 @@ function ui_immersion:choose_hypnosis_effect_from_panel(effect)
         -- ② 选这个: point at a glass on the table (input lock stays on)
         self._dir_panel.open = false
         self._dir_point = { since = os.clock() }
-        self._dir_os_consumed = self._os_lmb_down_at
         self._dir_pc_prev = true
         self._dir_last_fire = os.clock()
         self:render_effect_panel()
@@ -7370,24 +7313,15 @@ function ui_immersion:poll_directive_input(now)
         if self._dir_hover ~= nil then
             self._dir_hover = nil
         end
-        self._dir_os_consumed = self._os_lmb_down_at
         -- P4 修正：同步记录 PC 侧 LMB 状态，避免重新出现可点物时用陈旧的上升沿误触发一次点击
         self._dir_pc_prev = self:get_lmb_active()
         return
     end
     if self.chat_open or self.page_open or pure_battle_panel_open()
         or self:is_any_modal_open() or self:is_game_menu_open() then
-        self._dir_os_consumed = self._os_lmb_down_at
         self._dir_pc_prev = true
         self._dir_hover = nil
         return
-    end
-    local os_edge = false
-    local os_at = self._os_lmb_down_at
-    if os_at ~= nil and os_at ~= self._dir_os_consumed then
-        self._dir_os_consumed = os_at
-        local age = now - os_at
-        os_edge = age >= -0.05 and age <= OS_CLICK_WINDOW_S
     end
     local pc_down, pc_edge = self:poll_lmb_edge(self._dir_pc_prev == true)
     self._dir_pc_prev = pc_down
@@ -7403,7 +7337,7 @@ function ui_immersion:poll_directive_input(now)
         end
     end
     self._dir_hover = hovered and hovered.id or nil
-    if (os_edge or pc_edge) and hovered ~= nil and (now - (self._dir_last_fire or -10.0)) >= 0.25 then
+    if pc_edge and hovered ~= nil and (now - (self._dir_last_fire or -10.0)) >= 0.25 then
         self._dir_last_fire = now
         local ok, err = pcall(function() self:on_directive_clicked(hovered.id) end)
         if not ok then
@@ -8386,7 +8320,6 @@ function ui_immersion:open_readonly_hand_check(view)
     self._ro_hand_check_open = true
     local owner = is_valid(dl.host) and dl.host or nil
     self:acquire_input_lock("hand_check", self:get_cached_pc(), "TipsyMCP_HandCheck", 90.0, owner)
-    self._dir_os_consumed = self._os_lmb_down_at
     self._dir_pc_prev = true
     self._dir_last_fire = os.clock()
     self:render_readonly_hand_check()

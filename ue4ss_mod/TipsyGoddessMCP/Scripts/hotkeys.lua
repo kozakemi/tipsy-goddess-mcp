@@ -60,15 +60,7 @@ local UE_KEY_ALIASES = {
     ["9"] = "Nine",
 }
 
-local function make_fname(str)
-    if type(FName) == "function" then
-        local ok, fn = pcall(FName, str)
-        if ok and fn ~= nil then
-            return fn
-        end
-    end
-    return str
-end
+local make_fname = state_reader.make_fname_safe
 
 local function resolve_ue_key_name(key_name)
     if type(key_name) ~= "string" or key_name == "" then

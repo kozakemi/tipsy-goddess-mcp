@@ -399,10 +399,11 @@ Round settlement enters one of four `UBCS_MainGameStateAbility` classes after `G
 
 **Recommended Zero-Reload Rematch Sequence** (keeps the exact same `ABP_MainGameDirector_C` actor so **zero hooks leak or need re-registration**):
 1. **Emit `round_result` / `match_ended` immediately** when `K2_ActivateAbility` fires on `BustPlayer_C` / `BustBartender_C` / `BustBoth_C` / `GameOver_C` (or `UBCS_DrinkerStatusComponent.bBusted` flips true).
-2. **Intercept transition to 3D Bar Search Mode**:
-   - Hook `/Script/Bacchus.BCS_SearchModeSubsystem:Start` (or schedule rematch ~1.0–1.5s after Bust activation once MCP clients receive the round-end snapshot).
-   - If `UBCS_SearchModeSubsystem:IsInGamePhase()` is true, call `searchSub:ForceEndSearch()`.
-3. **Execute Atomic Table Rematch (inside `ExecuteInGameThread`, guarded by a single-shot cooldown)**:
+2. **Handle the switch from search to the table**
+   - The `/Script/Bacchus.BCS_SearchModeSubsystem:Start` hook and the periodic check for a resumed search request the same rematch. Keep the story backup in place before leaving search.
+   - At rematch time, resolve the active search subsystem. If `IsInGamePhase()` is true, call its inherited `EndGamePhase()` and confirm that search is inactive before starting the table.
+   - `ForceEndSearch()` runs a separate exit sequence. In the Steam Continue test its held camera fade arrived about two seconds after the call and blacked out the new table while the HUD remained visible.
+3. **Run the rematch on the game thread with the existing cooldown**
    - **Abort blocking scripts & abilities**:
      - `UCBS_ScriptSubsystem:AbortAll()` (stops any Bust/Search ChobiScript immediately).
      - Cancel active state abilities on `dirASC` (`MainGameDirector.AbilitySystem`) + call `UBCS_AbilitySystemFunctionLibrary:CancelFamSkillAbilities(mainGameSub)`.
@@ -520,7 +521,7 @@ Pure Battle applies the selected loadout to live objects. Snapshots expose `game
 4. Configure Goddess HP dual mode:
    - **`fixed`**: `SetCurrentGameLevel(4)` (full 16 Femme rules), compute `effective_fam_max = round(goddess_fixed_hp * (hard ? 1.5 : 1.0))` (presets `48 / 78 / 108 / 138 / 168`), enforce identically across all rematches, and `ResetLP()` each match.
    - **`endless`**: `SetCurrentGameLevel(5)` (99-round `DA_GameLevel_05` ladder), initialize `endless_round_idx` from `endless_start_round` (if `> 0`) or first round with `FamAlcoholMax >= endless_start_hp`, advance `+1` on `bartender_busted`, hold on `player_busted` while candles `> 0`, and reset to start + `ResetLP()` on `game_over`.
-5. Run `End() → Reset() → Start(false)`, then reapply `Bartender.DrinkerStatus:SetAlcoholMax(effective_fam_max)` and `Player.DrinkerStatus:SetAlcoholMax(prog:GetAlcoholMax())` after startup and on `GA_MainGameState_Start_C:K2_ActivateAbility`. A temporary `in_match = false` during the transition from `ForceEndSearch` to `Start` preserves the pending rematch and endless round.
+5. Run `End() → Reset() → Start(false)`, then reapply `Bartender.DrinkerStatus:SetAlcoholMax(effective_fam_max)` and `Player.DrinkerStatus:SetAlcoholMax(prog:GetAlcoholMax())` after startup and on `GA_MainGameState_Start_C:K2_ActivateAbility`. A temporary `in_match = false` during the transition from search to `Start` preserves the pending rematch and endless round.
 
 ### 10.3 Save guard lifecycle
 

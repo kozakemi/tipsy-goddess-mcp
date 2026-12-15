@@ -1242,7 +1242,7 @@ function action_executor:update_latest_state(snapshot_body, handles)
     end
     local staying_in_pure_battle_world = self.ipc and self.ipc:is_pure_battle_mode()
         and (self.pure_battle_rematch_pending or is_valid(handles and handles.main_game))
-    -- The native game briefly reports no match between ForceEndSearch and Start.
+    -- The native game briefly reports no match while switching from search to the table.
     -- Keep the pending rematch, endless progress and exit edge until we really leave.
     if self.was_in_match and not in_match and staying_in_pure_battle_world then
         return
@@ -1340,7 +1340,6 @@ function action_executor:set_phase(new_phase, opts)
         self.pending_shuffle_release_deadline = 0.0
     end
     if new_phase == "player_turn" or new_phase == "player_select_glass" then
-        if changed then self:restore_pure_battle_view() end
         self.shuffle_anim_active = false
         self.shuffle_ability = nil
         self:flush_deferred_shuffle_visuals("phase_" .. tostring(new_phase))
@@ -1848,32 +1847,10 @@ function action_executor:install_cpp_override_hooks()
         end)
     end
 
-    -- Pure Battle Mode guard: intercept 3D Bar Exploration (UBCS_SearchModeSubsystem::Start)
-    self:register_hook_once("/Script/Bacchus.BCS_SearchModeSubsystem:Start", function(ctx)
-        if not self.ipc or not self.ipc:is_pure_battle_mode() then
-            return
-        end
-        local search_sub = ctx and ctx:get()
-        self:log("[PureBattle] Intercepted BCS_SearchModeSubsystem:Start; verifying save guard before rematch!")
-        local abort_search = function()
-            if not self.ipc or not self.ipc:is_pure_battle_mode() then
-                return
-            end
-            -- Never kill 3D Bar SearchMode if Pure Battle disk guard is unavailable (would leave player stuck with dead E!)
-            if not self:begin_pure_battle_disk_guard() then
-                self:log("[PureBattle] Skipping ForceEndSearch on SearchMode:Start because story save disk guard is unavailable.")
-                return
-            end
-            if is_valid(search_sub) then
-                safe_call(search_sub, "ForceEndSearch")
-            end
-            self:schedule_pure_battle_rematch("search_mode_intercepted", 250)
-        end
-        if type(ExecuteInGameThread) == "function" then
-            ExecuteInGameThread(abort_search)
-        else
-            abort_search()
-        end
+    -- A Continue can resume search without Start. Both entry points schedule
+    -- the same guarded handoff, without retaining a UObject from this hook.
+    self:register_hook_once("/Script/Bacchus.BCS_SearchModeSubsystem:Start", function()
+        self:schedule_pure_battle_rematch("search_mode_intercepted", 250)
     end)
 end
 
@@ -2660,7 +2637,6 @@ function action_executor:install_blueprint_ability_hooks()
                 end
                 if vis then
                     -- v2.0 狂暴: the deal UI is up and has priced the rerolls -> drop the free one now
-                    self:restore_pure_battle_view()
                     self.drink_choice_ready = true
                     self:apply_rage_reroll(ability)
                     local mg = safe_find_first("BCS_MainGameSubsystem")
@@ -6798,24 +6774,18 @@ function action_executor:apply_pure_battle_endgame_stage(main_game, opts)
     return true
 end
 
--- ForceEndSearch and the native Start can change the active camera after AbortAll.
--- Wait until the new deal is interactive, then clear the transition once per rematch.
-function action_executor:restore_pure_battle_view()
-    if self.pending_view_match ~= self.match_gen or not self.ipc:is_pure_battle_mode() then return end
-    local pc = get_player_controller_safe()
-    if not is_valid(pc) then return end
-    local camera = safe_prop(pc, "PlayerCameraManager", nil)
-    if not is_valid(camera) then return end
-    local gs = safe_static_find("/Script/Engine.Default__GameplayStatics")
-    local read, enabled = safe_call(gs, "GetEnableWorldRendering", pc)
-    local rendering = read and enabled == true
-    if read and enabled == false then
-        rendering = safe_call(gs, "SetEnableWorldRendering", pc, true)
-    end
-    local cleared = safe_call(camera, "StopCameraFade")
-    if rendering and cleared then self.pending_view_match = nil end
-    self:log(string.format("[PureBattle] Table transition (rendering_before=%s, rendering_ok=%s, fade_stopped=%s)",
-        read and tostring(enabled) or "unknown", tostring(rendering), tostring(cleared)))
+-- ForceEndSearch plays the bar exit sequence. On Continue it queues a held
+-- fade to black about two seconds later, after the table has already faded in.
+-- End just the search phase and let the native table own its transition.
+local function end_search_phase()
+    local search = safe_find_first("BCS_SearchModeSubsystem")
+    if not search then return true end
+    local ok, active = safe_call(search, "IsInGamePhase")
+    if not ok then return false end
+    if not active then return true end
+    if not safe_call(search, "EndGamePhase") then return false end
+    local checked, still_active = safe_call(search, "IsInGamePhase")
+    return checked and still_active == false
 end
 
 function action_executor:schedule_pure_battle_rematch(reason, override_delay_ms)
@@ -6825,6 +6795,10 @@ function action_executor:schedule_pure_battle_rematch(reason, override_delay_ms)
     local cooldown = (self.cfg.pure_battle and self.cfg.pure_battle.rematch_cooldown_s) or 3.0
     local now = os.clock()
     if self.pure_battle_rematch_pending or (now - self.last_rematch_clock) < cooldown then
+        return false
+    end
+    if not self:begin_pure_battle_disk_guard() then
+        self:log("[PureBattle] Cannot schedule rematch without a story save backup.")
         return false
     end
     self.pure_battle_rematch_pending = true
@@ -6863,6 +6837,10 @@ function action_executor:execute_pure_battle_rematch(reason, opts)
     if not self:begin_pure_battle_disk_guard() then
         return false, "Story save backup failed"
     end
+    if not end_search_phase() then
+        self:log("[PureBattle] Search phase did not end. Skipping table startup.")
+        return false, "Search phase did not end"
+    end
     self:cleanup_native_discard("pure_battle_rematch")
     self.match_gen = (self.match_gen or 1) + 1
     self.table_gen = (self.table_gen or 1) + 1
@@ -6888,17 +6866,10 @@ function action_executor:execute_pure_battle_rematch(reason, opts)
         self.active_abilities[k] = nil
     end
 
-    -- 2. Abort active ChobiScripts & prevent 3D Bar Search Mode
+    -- 2. Abort active ChobiScripts
     local script_sub = safe_find_first("CBS_ScriptSubsystem")
     if is_valid(script_sub) then
         safe_call(script_sub, "AbortAll")
-    end
-    local search_sub = safe_find_first("BCS_SearchModeSubsystem")
-    if is_valid(search_sub) then
-        local ok_s, in_search = safe_call(search_sub, "IsInGamePhase")
-        if ok_s and in_search == true then
-            safe_call(search_sub, "ForceEndSearch")
-        end
     end
 
     -- 3. Cancel active Fam skill abilities & remove lingering settlement widgets
@@ -7018,7 +6989,6 @@ function action_executor:execute_pure_battle_rematch(reason, opts)
 
     safe_call(main_game, "End")
     safe_call(main_game, "Reset")
-    self.pending_view_match = self.match_gen
     local ok_start = safe_call(main_game, "Start", false)
 
     -- 6b. Post-Start enforcement: Start(false) promotes PendingNextRoundSoulIDs -> ActiveRoundTotals
@@ -7383,11 +7353,6 @@ function action_executor:tick_pure_battle_mode()
         if is_valid(search_sub) then
             local ok_s, in_search = safe_call(search_sub, "IsInGamePhase")
             if ok_s and in_search == true then
-                if not self:begin_pure_battle_disk_guard() then
-                    self:log("[PureBattle] Skipping ForceEndSearch in sweeper because story save disk guard is unavailable.")
-                    return
-                end
-                safe_call(search_sub, "ForceEndSearch")
                 self:schedule_pure_battle_rematch("search_mode_sweeper", 250)
                 return
             end

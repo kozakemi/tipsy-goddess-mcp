@@ -297,14 +297,7 @@ def run_save_guard_suite(lua) -> None:
                 local prev_find_all = FindAllOf
                 local prev_static_find = StaticFindObject
                 local prev_load_asset = LoadAsset
-                local fades_stopped, world_visible = 0, false
-                local camera = {{
-                    IsValid = function() return true end,
-                    StopCameraFade = function() fades_stopped = fades_stopped + 1 end,
-                }}
-                local pc = {{ IsValid = function() return true end, PlayerCameraManager = camera }}
                 FindFirstOf = function(cls)
-                    if cls == "BP_PlayerController_MainGame_C" then return pc end
                     if cls == "BCS_MainGameSubsystem" then return main_game end
                     if cls == "BCS_PlayerProgressSubsystem" then return prog_sub end
                     if cls == "BCS_SoulSubsystem" then return soul_sub end
@@ -312,16 +305,6 @@ def run_save_guard_suite(lua) -> None:
                 end
                 FindAllOf = function() return {{}} end
                 StaticFindObject = function(path)
-                    if path == "/Script/Engine.Default__GameplayStatics" then
-                        return {{
-                            IsValid = function() return true end,
-                            GetEnableWorldRendering = function() return world_visible end,
-                            SetEnableWorldRendering = function(_, owner, v)
-                                assert(owner == pc)
-                                world_visible = v
-                            end,
-                        }}
-                    end
                     if type(path) == "string" and path:find("DA_Drink_", 1, true) then
                         return {{ IsValid = function() return true end, _path = path }}
                     end
@@ -383,16 +366,6 @@ def run_save_guard_suite(lua) -> None:
                     }},
                 }})
                 ex:execute_pure_battle_rematch("init_pure_battle", {{ reset_endless = true }})
-                assert(fades_stopped == 0 and not world_visible, "do not clear the outgoing camera")
-                local stop = camera.StopCameraFade
-                camera.StopCameraFade = function() error("camera still changing") end
-                ex:restore_pure_battle_view()
-                assert(world_visible and fades_stopped == 0, "world rendering restored independently")
-                camera.StopCameraFade = stop
-                ex:set_phase("player_turn")
-                ex:set_phase("player_select_glass")
-                assert(fades_stopped == 1 and world_visible, "retry the failed transition, then leave later fades alone")
-                ex:set_phase("round_settlement")
                 R.pb_plvl = current_player_level
                 R.pb_stage_fixed = current_game_level
                 R.pb_disable_auto = disable_auto_advance

@@ -394,13 +394,13 @@ return function(scripts_dir, ipc_dir)
 
     local search_sub = new_uobj("BCS_SearchModeSubsystem", {
         _in_search = false,
-        force_end_calls = 0,
+        pending_fade_out = false,
     })
     function search_sub:IsInGamePhase() return self._in_search end
-    function search_sub:ForceEndSearch()
-        self.force_end_calls = self.force_end_calls + 1
-        self._in_search = false
-    end
+    -- On Continue the full exit sequence queues a held fade and leaves search
+    -- active for longer than the rematch delay. Ending just the phase is synchronous.
+    function search_sub:ForceEndSearch() self.pending_fade_out = true end
+    function search_sub:EndGamePhase() self._in_search = false end
 
     _G._MOCK_FIRST["BCS_MainGameSubsystem"] = main_game
     _G._MOCK_FIRST["BCS_PlayerProgressSubsystem"] = progress
@@ -1151,6 +1151,7 @@ def _pure_battle_with_timers(tmp_path: Path) -> tuple[Any, Path]:
     env._lua.execute("LoopInGameThreadWithDelay = function() end")
     env.ipc.set_ui_settings(env.ipc, env.lt({"pure_battle_mode": True}))
     assert env.exec.capture_pure_battle_save_guard(env.exec, env.progress, None)
+    env.exec.last_pure_sweep_clock = -100.0
     return env, save
 
 
@@ -1175,7 +1176,8 @@ def test_native_new_game_owns_save_after_pure_battle(tmp_path: Path, saving: boo
     assert save.read_bytes() == b"NEW_STORY"
 
 
-def test_search_rematch_survives_between_match_snapshot(tmp_path: Path) -> None:
+@pytest.mark.parametrize("entry", ["start_hook", "sweeper"])
+def test_search_rematch_survives_between_match_snapshot(tmp_path: Path, entry: str) -> None:
     env, _ = _pure_battle_with_timers(tmp_path)
     env.ipc.set_ui_settings(env.ipc, env.lt({
         "pure_battle": {"goddess_hp_mode": "endless", "endless_start_round": 1},
@@ -1188,12 +1190,32 @@ def test_search_rematch_survives_between_match_snapshot(tmp_path: Path) -> None:
     env.search_sub._in_search = True
     env.main_game._in_game = False
     starts = []
-    env.main_game.Start = lambda *_: starts.append(env.progress.CurrentRound)
-    env.fire_hook("/Script/Bacchus.BCS_SearchModeSubsystem:Start", env.search_sub)
-    assert env.search_sub.force_end_calls == 1
+    env.main_game.Start = lambda *_: starts.append((env.progress.CurrentRound, env.search_sub._in_search))
+    if entry == "start_hook":
+        env.fire_hook("/Script/Bacchus.BCS_SearchModeSubsystem:Start", env.search_sub)
+    # The sweeper can see the same search before the scheduled rematch runs.
+    env.exec.tick_pure_battle_mode(env.exec)
     _snap(env)
     env.flush_deferred()
-    assert starts == [4]
+    assert starts == [(4, False)]
+    assert not env.search_sub.pending_fade_out
+
+
+def test_rematch_waits_if_search_does_not_exit(tmp_path: Path) -> None:
+    env, save = _pure_battle_with_timers(tmp_path)
+    env.search_sub._in_search = True
+    env.search_sub.EndGamePhase = lambda *_: None
+    starts = []
+    env.main_game.Start = lambda *_: starts.append(True)
+
+    env.exec.tick_pure_battle_mode(env.exec)
+    env.flush_deferred()
+    assert not starts
+    assert save.read_bytes() == b"STORY"
+
+    env.search_sub._in_search = False
+    env.exec.execute_pure_battle_rematch(env.exec, "config_applied")
+    assert starts == [True]
 
 
 def test_ekey_lua_mode_off_title_cpp_hooks_search_guard_and_search_state_restore(tmp_path: Path) -> None:
@@ -1224,17 +1246,15 @@ def test_ekey_lua_mode_off_title_cpp_hooks_search_guard_and_search_state_restore
     assert env.ipc.is_pure_battle_mode(env.ipc) is True
     env.ui._launching_pure_battle_via_title = False
 
-    # 3. SearchModeSubsystem:Start & sweeper NEVER call ForceEndSearch when begin_pure_battle_disk_guard fails!
+    # 3. Without a save backup the player must retain control of search.
     env.ipc.set_ui_settings(env.ipc, env.lt({"pure_battle_mode": True}))
     env.exec.pb_disk_guard = env.lt({"closing": True})  # forces begin_pure_battle_disk_guard() -> false
     env.search_sub._in_search = True
-    env.search_sub.force_end_calls = 0
     env.fire_hook("/Script/Bacchus.BCS_SearchModeSubsystem:Start", env.search_sub)
-    assert env.search_sub.force_end_calls == 0
-
     env.exec.last_pure_sweep_clock = -100.0
     env.exec.tick_pure_battle_mode(env.exec)
-    assert env.search_sub.force_end_calls == 0
+    env.flush_deferred()
+    assert env.search_sub._in_search and not env.search_sub.pending_fade_out
     env.exec.pb_disk_guard = None
 
     # 4. Save guard snapshots & restores SearchState + story flags, and does NOT tear down mid-rematch!

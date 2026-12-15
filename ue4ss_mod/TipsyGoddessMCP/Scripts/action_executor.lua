@@ -497,13 +497,13 @@ function action_executor:current_wait_target()
     return nil
 end
 
-function action_executor:read_input_lock_safe()
-    local locks = safe_find_first("BCS_InputLockSubsystem")
-    if not is_valid(locks) then
-        return false
-    end
-    local ok_l, locked = safe_call(locks, "IsInputLocked")
-    return ok_l and locked == true or false
+-- Diagnostics must never dereference a UObject, including during scene teardown.
+function action_executor:trace_glass(step, event, op, result, cmd_id)
+    op = op or (self.timeline_seq + 1)
+    self:record_timeline("glass_" .. event, {
+        step = step, op = op, callback_result = result, cmd_id = cmd_id,
+    })
+    return op
 end
 
 --- Event-driven structured turn timeline recorder (NEVER per-frame file writes).
@@ -533,14 +533,19 @@ function action_executor:record_timeline(event_name, extra)
         active_effect = ae and ae.effect or nil,
         native_ability = extra.native_ability,
         native_stage = extra.native_stage,
+        -- Presence only. Determining validity here would call into the engine.
         glass_cache = {
-            buffered = is_valid(self.buffered_goddess_glass),
-            committed = is_valid(self.committed_goddess_glass),
-            goddess_first = is_valid(self.goddess_first_glass),
+            buffered = self.buffered_goddess_glass ~= nil,
+            committed = self.committed_goddess_glass ~= nil,
+            goddess_first = self.goddess_first_glass ~= nil,
             player_locked = self.player_glass_locked == true,
         },
+        step = extra.step,
+        op = extra.op,
+        cmd_id = extra.cmd_id,
+        previous_decision = extra.previous_decision,
         wait_target = extra.wait_target or self:current_wait_target(),
-        input_lock = self:read_input_lock_safe(),
+        input_lock = extra.input_lock,
         callback_result = extra.callback_result,
     }
     self.turn_timeline = self.turn_timeline or {}
@@ -549,7 +554,7 @@ function action_executor:record_timeline(event_name, extra)
         table.remove(self.turn_timeline, 1)
     end
     self:log(string.format(
-        "[Timeline #%d] ev=%s m=%d t=%d d=%d phase=%s dec=%s mcp=%s/%s prohib=%s ab=%s:%s wait=%s lock=%s res=%s",
+        "[Timeline #%d] ev=%s m=%d t=%d d=%d phase=%s dec=%s mcp=%s/%s prohib=%s ab=%s:%s wait=%s lock=%s res=%s session=%s op=%s step=%s cmd=%s prev=%s",
         entry.seq,
         tostring(entry.event),
         entry.match_gen,
@@ -563,8 +568,13 @@ function action_executor:record_timeline(event_name, extra)
         tostring(entry.native_ability or "-"),
         tostring(entry.native_stage or "-"),
         tostring(entry.wait_target or "-"),
-        tostring(entry.input_lock),
-        tostring(entry.callback_result or "-")
+        entry.input_lock == nil and "unknown" or tostring(entry.input_lock),
+        tostring(entry.callback_result or "-"),
+        tostring(entry.session_id or "-"),
+        tostring(entry.op or "-"),
+        tostring(entry.step or "-"),
+        tostring(entry.cmd_id or "-"),
+        tostring(entry.previous_decision or "-")
     ))
     return entry
 end
@@ -1903,6 +1913,7 @@ function action_executor:set_phase(new_phase, opts)
     local meta = state_reader.PHASE_METADATA[new_phase] or { active_seat = nil, decision_type = nil }
     local changed = (self.phase ~= new_phase) or (opts.force_new_decision == true)
 
+    local previous_decision = self.decision_id
     self.phase = new_phase
     self.active_seat = meta.active_seat
     self.decision_type = meta.decision_type
@@ -1948,7 +1959,9 @@ function action_executor:set_phase(new_phase, opts)
         self.ui._dir_view_at = -10.0
     end
     if changed then
-        self:record_timeline("phase_changed", { callback_result = tostring(new_phase) })
+        self:record_timeline("phase_changed", {
+            previous_decision = previous_decision, callback_result = new_phase,
+        })
     end
     return self.decision_id
 end
@@ -2339,31 +2352,30 @@ function action_executor:install_cpp_override_hooks()
     -- A Player lock resolves the dare, cancels a pending deal and pre-buffers the glass the Goddess must
     -- drink (敢留反锁 / force_glass / goddess_first); a glass reserved for her can never be taken by the Player.
     -- Stage 3 pre-think post-hook: once Player commits a glass, open goddess_turn immediately during pickup anim!
-    self:register_hook_once("/Script/Bacchus.BCS_Glass:Select",
-        function(ctx, selector_param)
+    local function select_hook(step, on_player)
+        return function(ctx, selector_param)
+            local op = self:trace_glass(step, "begin")
             local glass = ctx and ctx:get()
-            local selector = selector_param and selector_param:get()
             if not is_valid(glass) then
+                self:trace_glass(step, "end", op, "invalid_glass")
                 return
             end
-            local main_game = safe_find_first("BCS_MainGameSubsystem")
-            local player = is_valid(main_game) and safe_prop(main_game, "Player", nil) or nil
-            if is_valid(player) and same_uobj(selector, player) then
-                self:on_player_glass_select(glass, selector_param, main_game)
-            end
-        end,
-        function(ctx, selector_param)
-            local glass = ctx and ctx:get()
             local selector = selector_param and selector_param:get()
-            if not is_valid(glass) then
-                return
-            end
             local main_game = safe_find_first("BCS_MainGameSubsystem")
-            local player = is_valid(main_game) and safe_prop(main_game, "Player", nil) or nil
-            if is_valid(player) and same_uobj(selector, player) then
-                self:on_player_glass_selected_post(glass, main_game)
+            local player = safe_prop(main_game, "Player", nil)
+            if same_uobj(selector, player) then
+                on_player(glass, selector_param, main_game)
             end
+            self:trace_glass(step, "end", op)
         end
+    end
+    self:register_hook_once("/Script/Bacchus.BCS_Glass:Select",
+        select_hook("native_select_pre", function(glass, selector_param, main_game)
+            self:on_player_glass_select(glass, selector_param, main_game)
+        end),
+        select_hook("native_select_post", function(glass, _, main_game)
+            self:on_player_glass_selected_post(glass, main_game)
+        end)
     )
 
     self:register_hook_once("/Script/Bacchus.BCS_Glass:OpenToPlayer",
@@ -2757,7 +2769,7 @@ function action_executor:install_blueprint_ability_hooks()
 
     -- 2. Player Select Glass
     if states.select_glass_player and self:load_or_find_class(states.select_glass_player) then
-        self:register_hook_once(states.select_glass_player .. ":K2_ActivateAbility", function(ctx)
+        local function on_select_glass_enter(ctx)
             local ability = ctx and ctx:get()
             self.active_abilities.select_glass_player = ability
             self.trick_ends_player_turn_until = 0.0
@@ -2814,6 +2826,11 @@ function action_executor:install_blueprint_ability_hooks()
             end
 
             self:publish_player_input("player_select_glass")
+        end
+        self:register_hook_once(states.select_glass_player .. ":K2_ActivateAbility", function(ctx)
+            local op = self:trace_glass("select_glass_enter", "begin")
+            on_select_glass_enter(ctx)
+            self:trace_glass("select_glass_enter", "end", op)
         end)
         self:register_hook_once(states.select_glass_player .. ":K2_OnEndAbility", function(ctx)
             local ability = ctx and ctx:get()
@@ -4029,17 +4046,13 @@ function action_executor:commit_player_glass(glass_index, explicit_glass)
         return false, err_code, err_msg
     end
 
-    local dd = safe_prop(glass, "DrinkData", nil)
-    local d_alc = is_valid(dd) and safe_prop(dd, "Alcohol", -1) or -1
-    local d_id = is_valid(dd) and safe_prop(dd, "DrinkID", -1) or -1
-    self:log(string.format("Player committing glass #%s (DrinkID=%s, Alcohol=%s)", tostring(glass_index), tostring(d_id), tostring(d_alc)))
-
     local main_game = safe_find_first("BCS_MainGameSubsystem")
     local player = is_valid(main_game) and safe_prop(main_game, "Player", nil) or nil
     if not is_valid(player) then
         return false, "EXECUTION_FAILED", "Player drinker actor not valid"
     end
 
+    local op = self:trace_glass("commit_player", "begin")
     local sel_sub = safe_find_first("BCS_ActorSelectionSubsystem")
     if is_valid(sel_sub) then
         safe_call(sel_sub, "SetSelectedActor", glass)
@@ -4055,6 +4068,7 @@ function action_executor:commit_player_glass(glass_index, explicit_glass)
         end
     end
 
+    self:trace_glass("commit_player", "end", op, ok_sel and "ok" or "failed")
     if not ok_sel then
         return false, "EXECUTION_FAILED", "ABCS_Glass:Select(Player) and OnGlassSelected fallback both failed"
     end
@@ -5491,7 +5505,9 @@ function action_executor:handle_command(seat, cmd)
     -- 6. Dispatch gameplay action by seat & action name
     local ok, err_code, msg
     if action == "select_glass" then
+        local op = self:trace_glass("command_" .. seat, "begin", nil, nil, cmd_id)
         ok, err_code, msg = self:execute_select_glass(seat, params.glass_index)
+        self:trace_glass("command_" .. seat, "end", op, ok and "ok" or err_code, cmd_id)
     elseif action == "respond_drink_deal" and seat == "player" then
         ok, err_code, msg = self:execute_respond_drink_deal(params.decision)
     elseif action == "play_trick_card" and seat == "player" then

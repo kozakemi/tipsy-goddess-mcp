@@ -3,16 +3,18 @@
 -- Protocol: docs/protocol.md v1.0 (pure Lua, zero C++, zero directory listing)
 --
 -- Threading Model:
---   LoopAsync(50ms) schedules a non-reentrant ExecuteInGameThread tick.
+--   LoopInGameThreadWithDelay drives the tick. Older builds use LoopAsync + ExecuteInGameThread.
 --   ALL UObject reads, UFunction invocations, and UMG mutations happen strictly inside
 --   ExecuteInGameThread (or game-thread hook callbacks) wrapped in pcall + :IsValid().
 
 -- Ensure sibling Scripts/*.lua modules are always resolvable via require()
+local script_dir
 do
     local src = debug.getinfo(1, "S").source
     if type(src) == "string" and src:sub(1, 1) == "@" then
         local dir = src:sub(2):gsub("\\", "/"):match("^(.*)/[^/]+$")
         if dir and dir ~= "" then
+            script_dir = dir
             local entry = dir .. "/?.lua"
             if not package.path:find(entry, 1, true) then
                 package.path = entry .. ";" .. package.path
@@ -204,6 +206,13 @@ local tick_in_flight = false
 local tick_in_flight_since = 0
 
 local function start_bridge()
+    local build_file = script_dir and io.open(script_dir .. "/../build.txt", "r")
+    local build = "unversioned"
+    if build_file then
+        build = build_file:read("*l") or build
+        build_file:close()
+    end
+    log("Lua build=" .. build)
     log(string.format(
         "Initializing TipsyGoddessMCP Lua Bridge v%s (bridge_session=%s, ipc_dir=%s)",
         tostring(config.protocol_version),

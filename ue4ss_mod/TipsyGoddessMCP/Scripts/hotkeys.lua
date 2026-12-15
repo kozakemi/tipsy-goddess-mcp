@@ -1,9 +1,6 @@
 -- TipsyGoddessMCP In-Game Hotkeys Module (100% GameThread APlayerController polling)
--- Never uses UE4SS RegisterKeyBind: in RE-UE4SS v4.0.0, RegisterKeyBind callbacks run on the
--- UE4SS Event Loop thread directly inside the mod's shared lua_State concurrently with GameThread
--- LoopInGameThreadWithDelay / RegisterHook callbacks, causing Lua VM stack/table corruption crashes.
--- Instead, tick_game_thread() polls APlayerController:IsInputKeyDown / WasInputKeyJustPressed on the
--- UE GameThread at 50Hz with rising-edge + debounce guards.
+-- Poll on the game thread to keep key handling and UI changes on the same thread.
+-- Rising edges and debounce guards prevent repeated actions while a key is held.
 -- Provides debounced hotkeys for:
 -- - F8:  Toggle global AI takeover pause/resume (releases any held Goddess turn immediately)
 -- - F9:  Toggle Player AI takeover pause/resume

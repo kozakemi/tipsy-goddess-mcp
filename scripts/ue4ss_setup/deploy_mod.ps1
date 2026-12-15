@@ -55,6 +55,16 @@ $modName = "TipsyGoddessMCP"
 $dstModDir = Join-Path $modsDir $modName
 $dstScriptsDir = Join-Path $dstModDir "Scripts"
 
+# A release archive can be installed without Git. Never label an untracked build as HEAD.
+$build = "unversioned"
+if ((Test-Path (Join-Path $repoRoot ".git")) -and (Get-Command git -ErrorAction SilentlyContinue)) {
+    $revision = git -C $repoRoot rev-parse --short=12 HEAD
+    if ($LASTEXITCODE -ne 0) { throw "Cannot identify deployment revision." }
+    $changes = git -C $repoRoot status --porcelain --untracked-files=all -- ue4ss_mod/TipsyGoddessMCP/Scripts
+    if ($LASTEXITCODE -ne 0) { throw "Cannot check script changes." }
+    $build = if ($changes) { "$revision-dirty" } else { $revision }
+}
+
 # 2. Sync Scripts/*.lua cleanly (idempotent mirror inside TipsyGoddessMCP\Scripts only)
 New-Item -ItemType Directory -Force -Path $dstScriptsDir | Out-Null
 
@@ -72,6 +82,16 @@ foreach ($df in $dstLuaFiles) {
         Remove-Item -Path $df.FullName -Force
     }
 }
+
+if ($build -eq "unversioned" -or $build.EndsWith("-dirty")) {
+    $stamp = Get-Date -Format "yyyyMMdd-HHmmss-fffffff"
+    $snapshot = Join-Path $env:LOCALAPPDATA "TipsyGoddessMCP\diagnostics\$stamp-$build"
+    New-Item -ItemType Directory -Path $snapshot -Force | Out-Null
+    Copy-Item -LiteralPath $dstScriptsDir -Destination $snapshot -Recurse
+    $build = "$stamp-$build"
+}
+Set-Content -LiteralPath (Join-Path $dstModDir "build.txt") -Value $build -Encoding ASCII
+Write-Host "[Deploy] Lua build: $build"
 
 # 2b. Mirror the runtime card art, choice backdrop, stamp and cinematic clips.
 $srcAssetsDir = Join-Path $srcModDir "assets"

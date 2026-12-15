@@ -1,6 +1,6 @@
 -- TipsyGoddessMCP Game State Reader & Fog-of-War Filter (UE 5.8 / /Script/Bacchus)
 -- ALL UE UObject reads MUST run on the game thread (via ExecuteInGameThread or hook callback),
--- wrapped in pcall with :IsValid() checks so GC or level travel can never crash UE 5.8.
+-- with :IsValid() checks. pcall isolates Lua errors, not native access violations.
 
 local json = require("json")
 

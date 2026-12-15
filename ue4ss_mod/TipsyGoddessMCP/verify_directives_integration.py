@@ -1620,6 +1620,19 @@ function(w)
         end
     end
 
+    do
+        local calls, old_find, old_glass = 0, FindFirstOf, ex.buffered_goddess_glass
+        local function unexpected_ue_read() calls = calls + 1 end
+        FindFirstOf = unexpected_ue_read
+        ex.buffered_goddess_glass = { IsValid = unexpected_ue_read }
+        local op = ex:trace_glass("diagnostic_test", "begin")
+        ex:trace_glass("diagnostic_test", "end", op)
+        FindFirstOf, ex.buffered_goddess_glass = old_find, old_glass
+        local last = ex.turn_timeline[#ex.turn_timeline]
+        check(calls == 0 and last.input_lock == nil, "U3: tracing must not query UE or assume unlocked")
+        check(last.op == op and last.event == "glass_end", "U3: trace operation paired")
+    end
+
     -- U4: Batch B stale callbacks across matches (Match 1 cheer #1 timer MUST NOT settle Match 2 cheer #1!)
     do
         local orig_clock, orig_loop, orig_exec_gt = os.clock, _G.LoopInGameThreadWithDelay, _G.ExecuteInGameThread

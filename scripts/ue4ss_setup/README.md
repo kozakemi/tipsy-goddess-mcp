@@ -41,6 +41,10 @@ uv sync --locked --extra dev --python 3.12
 
 Pass the same `-GameRoot` to both scripts for a non-default Steam library. The deployer mirrors Lua and assets into the mod folder, removes stale files from those two destinations, generates the launch helpers and enables the mod. Keep working art outside the deployed folder. To disable the mod use `deploy_mod.ps1 -Disable`.
 
+Deploy both mods together. The game suppresses controller input while a modal input lock is held. TipsyGoddessInput runs in its own Lua state and only publishes a timestamp for the left mouse button, Enter, Escape, Left, Right and F5–F10. It does not read text, manipulate game objects or write files. TipsyGoddessMCP consumes new signals on EngineTick. Its own Lua state must never register key callbacks. Keep the synchronous UE4SS callback and EngineTick on the supported build. Both hold the [same execution mutex](https://github.com/UE4SS-RE/RE-UE4SS/blob/e88ee20e/UE4SS/src/Mod/LuaMod.cpp#L4149-L4156). The asynchronous callback lacks that guard.
+
+On startup check UE4SS.log for “Modal input relay ready”, “Lua build=” and “Started per-frame GameThread input”. The generated build.txt records the deployed Lua revision. For dirty or unversioned Lua deployments the deployer keeps the scripts under %LOCALAPPDATA%\TipsyGoddessMCP\diagnostics. The Python server independently logs “MCP build=” in server.log for a game-managed launch.
+
 The game-managed server uses `127.0.0.1:47651` and runs Python from the repository's `.venv`. Redeploy if the repository moves. See the [project README](../../README.md) for seat URLs, save protection and the test commands.
 
 ## Installed Directory Layout
@@ -59,7 +63,9 @@ PUKEY_GODDESS_SHOT_TRICK\Binaries\Win64\
       mods.txt
       shared\UEHelpers\UEHelpers.lua
       BacchusProbe\Scripts\main.lua
+      TipsyGoddessInput\Scripts\main.lua
       TipsyGoddessMCP\
+        build.txt
         enabled.txt
         Scripts\main.lua
         assets\

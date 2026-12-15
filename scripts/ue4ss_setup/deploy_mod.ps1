@@ -125,8 +125,10 @@ if (Test-Path $srcAssetsDir) {
 # 3. Manage enabled.txt marker
 $dstEnabled = Join-Path $dstModDir "enabled.txt"
 if ($Disable) {
-    if (Test-Path $dstEnabled) {
-        Remove-Item -Path $dstEnabled -Force
+    foreach ($marker in @($dstEnabled, (Join-Path $modsDir "$inputName\enabled.txt"))) {
+        if (Test-Path -LiteralPath $marker -PathType Leaf) {
+            Remove-Item -LiteralPath $marker -Force
+        }
     }
 } else {
     Set-Content -Path $dstEnabled -Value "" -NoNewline -Encoding UTF8

@@ -22,6 +22,7 @@
 local json = require("json")
 local state_reader = require("state_reader")
 local directives_mod = require("directives")
+local player_glass = require("player_glass")
 
 local is_valid = state_reader.is_valid
 local same_uobj = state_reader.same_uobj
@@ -198,8 +199,7 @@ function action_executor.new(cfg, ipc_client, reader, ui)
     self.skip_player_glass_active = false
     self.trick_bump_token = 0
     self.trick_movie = nil
-    self.pending_player_glass_index = nil
-    self.pending_player_glass_obj = nil
+    player_glass.reset(self)
 
     -- Async Non-Blocking Goddess Hijack state
     self.goddess_hold = nil -- { kind, decision_id, ability_class_path, ability_obj, saved_next_state, started_at }
@@ -514,7 +514,7 @@ function action_executor:record_timeline(event_name, extra)
     local ae = self.directives and self.directives.active_effect
     local player_mcp = self.ipc and self.ipc:is_seat_mcp_active("player") or false
     local goddess_mcp = self.ipc and self.ipc:is_seat_mcp_active("goddess") or false
-    local paused = self.ipc and self.ipc.takeover_paused == true or false
+    local paused = self.ipc and self.ipc.paused == true or false
     local entry = {
         seq = self.timeline_seq,
         ts = os.clock(),
@@ -1846,8 +1846,7 @@ function action_executor:update_latest_state(snapshot_body, handles)
         self.pending_trick_target_glass = nil
         self.pending_trick_target_glass_obj = nil
         self.active_trick_target_ability = nil
-        self.pending_player_glass_index = nil
-        self.pending_player_glass_obj = nil
+        player_glass.reset(self)
         self.glass_settle_state = nil
         self.suppress_next_transition_ability = nil
         self.endgame_stage_applied = false
@@ -1912,6 +1911,7 @@ function action_executor:set_phase(new_phase, opts)
     local changed = (self.phase ~= new_phase) or (opts.force_new_decision == true)
 
     local previous_decision = self.decision_id
+    if changed then self.pending_player_glass = nil end
     self.phase = new_phase
     self.active_seat = meta.active_seat
     self.decision_type = meta.decision_type
@@ -2621,8 +2621,7 @@ function action_executor:install_blueprint_ability_hooks()
             self.trick_ends_player_turn_until = 0.0
             self.twohand_active_this_turn = false
             self.skip_player_glass_active = false
-            self.pending_player_glass_index = nil
-            self.pending_player_glass_obj = nil
+            player_glass.reset(self)
             self.glass_settle_state = nil
             self.prethink_glass = nil
             self.buffered_goddess_glass_is_prethink = false
@@ -2767,6 +2766,15 @@ function action_executor:install_blueprint_ability_hooks()
     if states.select_glass_player and self:load_or_find_class(states.select_glass_player) then
         local function on_select_glass_enter(ctx)
             local ability = ctx and ctx:get()
+            if not is_valid(ability) then
+                self.pending_player_glass = nil
+                self:trace_glass("select_glass_enter", "skip", nil, "invalid_ability")
+                return
+            end
+            if same_uobj(self.active_abilities.select_glass_player, ability) then
+                self:trace_glass("select_glass_enter", "skip", nil, "already_active")
+                return
+            end
             self.active_abilities.select_glass_player = ability
             self.trick_ends_player_turn_until = 0.0
             self:flush_deferred_shuffle_visuals("select_glass_player")
@@ -2783,25 +2791,7 @@ function action_executor:install_blueprint_ability_hooks()
                 return
             end
 
-            -- If player invoked select_glass directly during player_turn ("On Battle Start" transition),
-            -- commit the queued glass index cleanly on the next game-thread tick!
-            if self.pending_player_glass_index ~= nil then
-                local queued_idx = self.pending_player_glass_index
-                local queued_obj = self.pending_player_glass_obj
-                local cap_mgen, cap_tgen = self.match_gen, self.table_gen
-                self.pending_player_glass_index = nil
-                self.pending_player_glass_obj = nil
-                local ff = self.ipc and self.ipc:is_fast_forward() or false
-                local delay_ms = ff
-                    and (overrides.player_glass_after_battle_start_delay_ff_ms or 100)
-                    or (overrides.player_glass_after_battle_start_delay_ms or 850)
-                self:defer_gt(delay_ms, function()
-                    if self.match_gen ~= cap_mgen or self.table_gen ~= cap_tgen then return end
-                    local ok_s, _, msg_s = self:commit_player_glass(queued_idx, queued_obj)
-                    self:log(string.format("Committed queued player select_glass(%d) after On Battle Start: ok=%s (%s)", queued_idx, tostring(ok_s), tostring(msg_s)))
-                end)
-                return
-            end
+            if player_glass.activate(self, ability, overrides) then return end
 
             -- Breakthrough (0006 碎杯破局) briefly activates SelectGlassPlayer_C before native BP
             -- skips straight to SelectGlassBartender_C; defer 350ms so we never emit a spurious player_select_glass!
@@ -2832,6 +2822,7 @@ function action_executor:install_blueprint_ability_hooks()
             local ability = ctx and ctx:get()
             if same_uobj(self.active_abilities.select_glass_player, ability) then
                 self.active_abilities.select_glass_player = nil
+                self.pending_player_glass = nil
             end
             self:record_timeline("native_ability_end", {
                 native_ability = "SelectGlassPlayer",
@@ -3221,8 +3212,7 @@ function action_executor:install_blueprint_ability_hooks()
             self.trick_ends_player_turn_until = 0.0
             self.twohand_active_this_turn = false
             self.skip_player_glass_active = false
-            self.pending_player_glass_index = nil
-            self.pending_player_glass_obj = nil
+            player_glass.reset(self)
             self.rematch_started_signal = true
             self.deal_choise_first_seen_clock = 0.0
             self.dealt_drinks = {}
@@ -3957,6 +3947,9 @@ function action_executor:on_seat_lease_changed(seat, is_active, reason)
     self:record_timeline("seat_lease_changed", {
         callback_result = string.format("%s=%s(%s)", tostring(seat), tostring(is_active), tostring(reason)),
     })
+    if seat == "player" and not is_active then
+        self.pending_player_glass = nil
+    end
     if seat == "goddess" then
         self:refresh_directive_mode()
         self:flush_directive_events()
@@ -4029,84 +4022,6 @@ function action_executor:resolve_glass(glass_index)
     end
 
     return glass, nil, nil
-end
-
-function action_executor:commit_player_glass(glass_index, explicit_glass)
-    local glass, err_code, err_msg
-    if is_valid(explicit_glass) then
-        glass = explicit_glass
-    else
-        glass, err_code, err_msg = self:resolve_glass(glass_index)
-    end
-    if not glass then
-        return false, err_code, err_msg
-    end
-
-    local main_game = safe_find_first("BCS_MainGameSubsystem")
-    local player = is_valid(main_game) and safe_prop(main_game, "Player", nil) or nil
-    if not is_valid(player) then
-        return false, "EXECUTION_FAILED", "Player drinker actor not valid"
-    end
-
-    local op = self:trace_glass("commit_player", "begin")
-    local sel_sub = safe_find_first("BCS_ActorSelectionSubsystem")
-    if is_valid(sel_sub) then
-        safe_call(sel_sub, "SetSelectedActor", glass)
-    end
-
-    local ok_sel = safe_call(glass, "Select", player)
-    if not ok_sel then
-        -- Fallback to live-verified GA_MainGameState_SelectGlassPlayer_C:OnGlassSelected(glass)
-        local active_sg = self.active_abilities.select_glass_player
-        local confirm_fn = self:bp_sym("player_glass_confirm_fn", "OnGlassSelected")
-        if is_valid(active_sg) and safe_call(active_sg, confirm_fn, glass) then
-            ok_sel = true
-        end
-    end
-
-    self:trace_glass("commit_player", "end", op, ok_sel and "ok" or "failed")
-    if not ok_sel then
-        return false, "EXECUTION_FAILED", "ABCS_Glass:Select(Player) and OnGlassSelected fallback both failed"
-    end
-
-    self.ipc:push_event(
-        "glass_selected",
-        "player",
-        string.format("Darling selected glass #%d.", glass_index),
-        { glass_index = glass_index },
-        "public"
-    )
-    -- Transition into round_settlement immediately so wait_next cannot wake on the old decision_id;
-    -- ONLY when DA_SkillItemV2_0002 (双杯双饮 Twohand) was played this turn, mint a fresh
-    -- player_select_glass decision_id after the 1st pick anim settles so Player picks the 2nd glass!
-    local prev_sg = self.active_abilities.select_glass_player
-    local expect_second_glass = (self.twohand_active_this_turn == true)
-    self.twohand_active_this_turn = false
-    -- Preserve Stage-3 prethink_glass if BCS_Glass:Select post-hook already opened goddess_turn!
-    if self.prethink_glass == nil then
-        self:set_phase("round_settlement")
-        if not expect_second_glass then
-            self:on_player_glass_selected_post(glass, main_game)
-        end
-    end
-    if expect_second_glass and is_valid(prev_sg) then
-        local ff = self.ipc and self.ipc:is_fast_forward() or false
-        local cap_mgen, cap_tgen = self.match_gen, self.table_gen
-        self:defer_gt(ff and 950 or 1250, function()
-            if self.match_gen ~= cap_mgen or self.table_gen ~= cap_tgen then
-                return
-            end
-            if self.phase == "round_settlement"
-                and self.goddess_hold == nil
-                and same_uobj(self.active_abilities.select_glass_player, prev_sg)
-                and is_valid(prev_sg)
-                and safe_prop(prev_sg, "bIsActive", true) ~= false then
-                local new_id = self:set_phase("player_select_glass", { force_new_decision = true })
-                self:log("Minted Twohand 2nd-glass player_select_glass decision_id=" .. tostring(new_id))
-            end
-        end)
-    end
-    return true, nil, "Player selected glass #" .. tostring(glass_index)
 end
 
 function action_executor:is_trick_target_ability_active()
@@ -4192,7 +4107,10 @@ function action_executor:commit_trick_target_glass(glass_index, explicit_glass)
     return true, nil, "Committed trick target glass #" .. tostring(glass_index) .. " via " .. tostring(fn_name)
 end
 
-function action_executor:execute_select_glass(seat, glass_index)
+function action_executor:execute_select_glass(seat, glass_index, cmd_id)
+    if seat == "player" and self.pending_player_glass then
+        return false, "STALE_DECISION", "A glass selection is already in progress."
+    end
     local glass, err_code, err_msg = self:resolve_glass(glass_index)
     if not glass then
         return false, err_code, err_msg
@@ -4289,42 +4207,7 @@ function action_executor:execute_select_glass(seat, glass_index)
     -- Player committing a drink glass immediately closes the optional Hell Mode shuffle window!
     self:close_goddess_optional_window()
 
-    -- Player seat: if currently in GA_MainGameState_SelectTrickCard_C ("player_turn"),
-    -- invoke live-verified "On Battle Start" to transition cleanly to SelectGlassPlayer_C,
-    -- which will auto-commit pending_player_glass_index on K2_ActivateAbility!
-    local active_trick = self.active_abilities.select_trick_card
-    local active_select_glass = self.active_abilities.select_glass_player
-    local select_glass_already_active = is_valid(active_select_glass)
-        and safe_prop(active_select_glass, "bIsActive", true) ~= false
-    if self.phase == "player_turn" and is_valid(active_trick) and (not select_glass_already_active) then
-        local queued_idx = math.floor(tonumber(glass_index))
-        self.pending_player_glass_index = queued_idx
-        self.pending_player_glass_obj = glass
-        local ok_skip = self:begin_player_glass_selection(active_trick)
-        if ok_skip then
-            self:log(string.format("Transitioned SelectTrickCard -> SelectGlassPlayer; queued glass #%d", glass_index))
-            -- Self-healing BUG-08 fallback: if SelectGlassPlayer:K2_ActivateAbility does not fire within 1200ms
-            -- (e.g. SelectGlassPlayer was already active under a prior handle), commit the glass directly!
-            local ff_fb = self.ipc and self.ipc:is_fast_forward() or false
-            local cap_mgen, cap_tgen = self.match_gen, self.table_gen
-            self:defer_gt(ff_fb and 600 or 1400, function()
-                if self.match_gen ~= cap_mgen or self.table_gen ~= cap_tgen then
-                    return
-                end
-                if self.pending_player_glass_index == queued_idx and same_uobj(self.pending_player_glass_obj, glass) then
-                    self.pending_player_glass_index = nil
-                    self.pending_player_glass_obj = nil
-                    local ok_fb, _, msg_fb = self:commit_player_glass(queued_idx, glass)
-                    self:log(string.format("[BUG-08 Fallback] Direct-committed queued player select_glass(%d) after fallback delay: ok=%s (%s)", queued_idx, tostring(ok_fb), tostring(msg_fb)))
-                end
-            end)
-            return true, nil, "Transitioning to glass selection for glass #" .. tostring(glass_index)
-        end
-        self.pending_player_glass_index = nil
-        self.pending_player_glass_obj = nil
-    end
-
-    return self:commit_player_glass(glass_index, glass)
+    return player_glass.choose(self, tonumber(glass_index), glass, cmd_id)
 end
 
 function action_executor:is_directive_movie_active()
@@ -4996,9 +4879,10 @@ function action_executor:execute_fallback_turn(seat, decision_id, reason)
         return true, nil, "Already resolved"
     end
 
-    -- Player fallback: pick safe default action so match never deadlock
-    self.pending_player_glass_index = nil
-    self.pending_player_glass_obj = nil
+    -- A queued selection already has a timeout and must not be replaced by a default.
+    if self.pending_player_glass then
+        return true, nil, "Glass selection in progress"
+    end
     if self.directives.pending_effect_choice then
         local effect = self.directives:_available_effects()[1]
         local res = self:do_choose_hypnosis_effect(effect, { target_position = self:available_glass_positions()[1] })
@@ -5452,6 +5336,11 @@ function action_executor:handle_command(seat, cmd)
         return
     end
 
+    if seat == "player" and self.pending_player_glass then
+        ack_err("STALE_DECISION", "A glass selection is already in progress.")
+        return
+    end
+
     -- 3c. Protocol v1.2 directive-system commands (docs/directive_system_design.md §7.2, contract §1)
     local directive = DIRECTIVE_COMMANDS[action]
     if directive then
@@ -5502,7 +5391,7 @@ function action_executor:handle_command(seat, cmd)
     local ok, err_code, msg
     if action == "select_glass" then
         local op = self:trace_glass("command_" .. seat, "begin", nil, nil, cmd_id)
-        ok, err_code, msg = self:execute_select_glass(seat, params.glass_index)
+        ok, err_code, msg = self:execute_select_glass(seat, params.glass_index, cmd_id)
         self:trace_glass("command_" .. seat, "end", op, ok and "ok" or err_code, cmd_id)
     elseif action == "respond_drink_deal" and seat == "player" then
         ok, err_code, msg = self:execute_respond_drink_deal(params.decision)
@@ -5562,7 +5451,7 @@ end
 
 function action_executor:is_hypnosis_hand_phase(phase)
     if phase ~= "player_turn" or self:is_gameplay_presentation_active()
-        or self:is_trick_target_ability_active() or self.pending_player_glass_index ~= nil then
+        or self:is_trick_target_ability_active() or self.pending_player_glass ~= nil then
         return false
     end
     local abilities = self.active_abilities
@@ -6019,6 +5908,7 @@ end
 
 function action_executor:on_new_deal()
     self.table_gen = (self.table_gen or 1) + 1
+    player_glass.reset(self)
     self:invalidate_directive_view()
     self.prohibition_proposal_triggered_this_table = false
     self.buffered_goddess_glass = nil
@@ -6047,6 +5937,7 @@ function action_executor:on_match_ended(reason)
     self:cleanup_native_discard("match_ended:" .. tostring(reason))
     self.match_gen = (self.match_gen or 1) + 1
     self.table_gen = (self.table_gen or 1) + 1
+    player_glass.reset(self)
     self:invalidate_directive_view()
     self.rematch_schedule_gen = (self.rematch_schedule_gen or 0) + 1
     self.pure_battle_rematch_pending = false
@@ -6439,6 +6330,11 @@ function action_executor:on_player_glass_select(glass, selector_param, main_game
         self:log(string.format("[Directive] Player tried to take the Goddess-reserved glass '%s'; redirected to her.",
             tostring(position)))
         return
+    end
+    -- Human input won the race with a queued MCP pick. Close that decision
+    -- before a second command can reuse it. The native post-hook handles prethink.
+    if self.pending_player_glass then
+        player_glass.finish_decision(self)
     end
     if self.player_glass_locked then
         return
@@ -8178,6 +8074,7 @@ function action_executor:execute_pure_battle_rematch(reason, opts)
     self:cleanup_native_discard("pure_battle_rematch")
     self.match_gen = (self.match_gen or 1) + 1
     self.table_gen = (self.table_gen or 1) + 1
+    player_glass.reset(self)
     self:invalidate_directive_view()
     self.endgame_stage_applied = true
     self.last_rematch_clock = os.clock()
@@ -8192,8 +8089,6 @@ function action_executor:execute_pure_battle_rematch(reason, opts)
     self.pending_trick_target_glass = nil
     self.pending_trick_target_glass_obj = nil
     self.active_trick_target_ability = nil
-    self.pending_player_glass_index = nil
-    self.pending_player_glass_obj = nil
     self.glass_settle_state = nil
     self.suppress_next_transition_ability = nil
     self:reset_match_history()

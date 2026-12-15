@@ -90,8 +90,7 @@ function(w)
         ex.active_abilities.select_glass_player = nil
         ex.active_abilities.select_glass_bartender = nil
         ex.active_trick_target_ability = nil
-        ex.pending_player_glass_index = nil
-        ex.pending_player_glass_obj = nil
+        require("player_glass").reset(ex)
         g1.SelectedBy, g2.SelectedBy, g3.SelectedBy = nil, nil, nil
         main_game.FamRuleGauge = 1
         ex:on_new_deal()

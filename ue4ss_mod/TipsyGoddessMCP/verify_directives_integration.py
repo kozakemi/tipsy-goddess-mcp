@@ -345,8 +345,7 @@ function(w)
         ex.active_abilities.select_glass_player = nil
         ex.active_abilities.select_glass_bartender = nil
         ex.active_trick_target_ability = nil
-        ex.pending_player_glass_index = nil
-        ex.pending_player_glass_obj = nil
+        require("player_glass").reset(ex)
         g1.SelectedBy, g2.SelectedBy, g3.SelectedBy = nil, nil, nil
         main_game.FamRuleGauge = 1
         ex:on_new_deal()
@@ -1625,10 +1624,14 @@ function(w)
         local function unexpected_ue_read() calls = calls + 1 end
         FindFirstOf = unexpected_ue_read
         ex.buffered_goddess_glass = { IsValid = unexpected_ue_read }
+        local old_pause = ipc.paused
+        ipc.paused = true
         local op = ex:trace_glass("diagnostic_test", "begin")
         ex:trace_glass("diagnostic_test", "end", op)
         FindFirstOf, ex.buffered_goddess_glass = old_find, old_glass
         local last = ex.turn_timeline[#ex.turn_timeline]
+        ipc.paused = old_pause
+        check(last.takeover.paused, "U3: trace records global pause")
         check(calls == 0 and last.input_lock == nil, "U3: tracing must not query UE or assume unlocked")
         check(last.op == op and last.event == "glass_end", "U3: trace operation paired")
     end

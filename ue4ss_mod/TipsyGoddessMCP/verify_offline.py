@@ -37,6 +37,10 @@ def check_static_hygiene() -> list[str]:
         SCRIPTS_DIR / "state_reader.lua",
         SCRIPTS_DIR / "action_executor.lua",
         SCRIPTS_DIR / "save_guard.lua",
+        SCRIPTS_DIR / "player_glass.lua",
+        SCRIPTS_DIR / "prethink.lua",
+        SCRIPTS_DIR / "directive_deal_ui.lua",
+        SCRIPTS_DIR / "dare_glow.lua",
         SCRIPTS_DIR / "ui_immersion.lua",
         SCRIPTS_DIR / "settings_guide.lua",
         SCRIPTS_DIR / "pure_battle_ui.lua",
@@ -49,6 +53,7 @@ def check_static_hygiene() -> list[str]:
             errors.append(f"Missing required file: {path}")
 
     banned_patterns = [
+        (re.compile(r"\bRegisterKeyBind\s*\("), "poll player input on the game thread instead of RegisterKeyBind"),
         (re.compile(r"\bio\.popen\b"), "io.popen is forbidden by docs/protocol.md"),
         (re.compile(r"\bos\.execute\b"), "os.execute is forbidden outside server_launcher.lua"),
         (re.compile(r"""require\s*\(?\s*['"]lfs['"]"""), "lfs is forbidden by docs/protocol.md"),
@@ -202,10 +207,11 @@ def run_lua54_runtime_suite() -> list[str]:
     lua.execute(f'package.path = "{scripts_posix}/?.lua;" .. package.path')
     lua.execute("_G.TIPSY_MCP_NO_AUTOSTART = true")
 
-    # 1. Load & syntax-check ALL 10 Lua modules in real Lua 5.4!
-    for mod_name in ("config", "json", "directives", "ipc", "state_reader", "ui_immersion", "pure_battle_ui", "action_executor", "hotkeys", "main"):
-        lua.execute(f'assert(require("{mod_name}"), "failed to load {mod_name}")')
-    print("[PASS] All 10 Lua modules compiled & loaded cleanly in Lua 5.4 VM.")
+    # Load every flat deployment module with entry-point autostart disabled.
+    modules = sorted(path.stem for path in SCRIPTS_DIR.glob("*.lua"))
+    for mod_name in modules:
+        lua.execute("assert(require(...))", mod_name)
+    print(f"[PASS] All {len(modules)} Lua modules compiled & loaded cleanly in Lua 5.4 VM.")
 
     # 2. Pure-Lua UTF-8 JSON round-trip (Chinese, Japanese, Emoji, surrogate pairs, [] vs {}, null, ints/floats)
     lua_json_test = lua.eval(
@@ -1867,9 +1873,6 @@ def check_menu_entry_static() -> list[str]:
     for needle in ("function ui_immersion:poll_page(", "GetMousePositionOnViewport", "poll_lmb_edge", "LeftMouseButton"):
         if needle not in ui_src:
             errors.append(f"ui_immersion.lua: robust page click path missing '{needle}'")
-    for name, src in (("ui_immersion.lua", ui_src), ("hotkeys.lua", hk_src)):
-        if re.search(r"(?m)^\s*[^-\n]*\bRegisterKeyBind\s*\(", src):
-            errors.append(f"{name}: must NOT call RegisterKeyBind() (RE-UE4SS v4 off-GameThread lua_State race crash)")
     if "modal.poll(" in ui_src or "modal.poll(" in pb_src:
         errors.append("legacy IsPressed-only modal.poll( must be gone")
     if "open_ai_settings_page" not in pb_src:

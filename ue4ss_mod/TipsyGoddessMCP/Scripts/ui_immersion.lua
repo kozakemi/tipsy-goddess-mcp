@@ -526,6 +526,7 @@ function ui_immersion.new(cfg, ipc_client, launcher)
     end
     self.input_lock_active = false
     self.input_lock_owner = nil
+    self.modal_keys = {}
     self._locks = {} -- tag -> { owner, reason }
     self._deferred_lock_releases = {} -- tag -> { release_at, hard_deadline, owner }
     self.commit_hook_registered = false
@@ -1874,9 +1875,8 @@ function ui_immersion:get_lmb_state()
     end
     local ok_d, is_down = safe_call(pc, "IsInputKeyDown", self._lmb_key)
     local ok_j, just_pressed = safe_call(pc, "WasInputKeyJustPressed", self._lmb_key)
-    local down = (ok_d and is_down == true) or (ok_j and just_pressed == true)
-    local just = (ok_j and just_pressed == true)
-    return down, just
+    local just = (ok_j and just_pressed == true) or self.modal_keys.LeftMouseButton == true
+    return (ok_d and is_down == true) or just, just
 end
 
 function ui_immersion:get_lmb_active()
@@ -3734,7 +3734,7 @@ function ui_immersion:tick_ai_settings_page(now)
             end
             for i,key in ipairs(self._guide_keys) do
                 local ok, down = safe_call(pc, "WasInputKeyJustPressed", key)
-                if ok and down == true then
+                if (ok and down == true) or self.modal_keys[i == 1 and "Left" or "Right"] then
                     local id = guide.arrow(p, i==1 and -1 or 1)
                     if id then self:on_ai_settings_clicked(id) end
                     return

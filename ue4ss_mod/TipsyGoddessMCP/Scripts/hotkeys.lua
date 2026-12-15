@@ -189,7 +189,8 @@ function hotkeys:tick_game_thread()
         local ok_d, is_down = safe_call(pc, "IsInputKeyDown", b.fkey)
         local ok_j, just_pressed = safe_call(pc, "WasInputKeyJustPressed", b.fkey)
         local down = (ok_d and is_down == true) or (ok_j and just_pressed == true)
-        local rising = (ok_j and just_pressed == true) or (down and not b.was_down)
+        local modal_press = self.ui and self.ui.modal_keys and self.ui.modal_keys[b.ue_key_name]
+        local rising = modal_press or (ok_j and just_pressed == true) or (down and not b.was_down)
         b.was_down = down
         if rising and self:can_trigger(b.action_name, b.debounce_s) then
             local cb_ok, cb_err = pcall(b.callback)

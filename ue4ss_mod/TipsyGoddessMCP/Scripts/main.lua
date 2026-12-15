@@ -90,6 +90,23 @@ end
 local interval_ms = config.ipc.poll_interval_ms
 local last_bridge_tick = -10.0
 local last_mouse_down = false
+
+-- The game's input lock suppresses PlayerController events, including the
+-- keys needed to dismiss our own panels. Only EngineTick reads the relay.
+local relay_keys = { "LeftMouseButton", "Escape", "Enter", "Left", "Right", "F5", "F6", "F7", "F8", "F9", "F10" }
+local last_input = {}
+local sampled_input = false
+local function sample_modal_keys(now)
+    local edges = ui.modal_keys
+    local locked = next(ui._locks) ~= nil
+    for _, name in ipairs(relay_keys) do
+        local stamp = ModRef:GetSharedVariable("TipsyGoddessInput." .. name)
+        edges[name] = sampled_input and locked and stamp ~= nil and stamp ~= last_input[name]
+            and now >= stamp and now - stamp <= 0.25
+        last_input[name] = stamp
+    end
+    sampled_input = true
+end
 -- Presentation/UI/media errors are isolated per stage so control polling, command handling, and
 -- truthful state snapshots continue uninterrupted.
 local function run_game_thread_tick(frame_tick)
@@ -97,7 +114,11 @@ local function run_game_thread_tick(frame_tick)
     local is_live_loop = (type(LoopInGameThreadWithDelay) == "function")
     local any_seat_active = ipc_client:has_any_active_seat()
 
-    -- 0. GameThread-only hotkey polling (replaces off-GameThread RegisterKeyBind callbacks)
+    if frame_tick and ModRef then
+        sample_modal_keys(now)
+    end
+
+    -- Dispatch hotkeys before UI, on the game thread only.
     run_stage_isolated("hotkeys_tick", function()
         hotkeys:tick_game_thread()
     end, now)

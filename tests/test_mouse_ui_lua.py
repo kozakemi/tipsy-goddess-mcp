@@ -788,3 +788,48 @@ def test_single_frame_taps_between_bridge_ticks(tmp_path: Path) -> None:
         assert(key_count == 1 and clicks == 1, "one-frame key and mouse edges must reach the UI once")
         assert(bridge_ticks == 1, "mouse edge must not accelerate timers or IPC")
     """, tmp_path.as_posix())
+
+
+def test_modal_input_is_delivered_once_from_isolated_lua_state(tmp_path: Path) -> None:
+    shared: dict[str, float] = {}
+    relay = _make_lua()
+    relay.globals().put = shared.__setitem__
+    relay.execute("""
+        Key = setmetatable({}, {__index = function(_, name) return name end})
+        ModRef = {SetSharedVariable = function(_, k, v) put(k, v) end}
+        handlers = {}
+        RegisterKeyBind = function(key, handler) handlers[key] = handler end
+        os.clock = function() return now end
+        dofile(...)
+    """, (SCRIPTS_DIR.parents[1] / "TipsyGoddessInput/Scripts/main.lua").as_posix())
+    game = _make_lua()
+    game.globals().get_stamp = shared.get
+    game.execute("""
+        require("config").ipc.dir = ...
+        ModRef = {GetSharedVariable = function(_, k) return get_stamp(k) end}
+        EngineTickAvailable = true
+        LoopInGameThreadWithDelay = function() error("must use EngineTick") end
+        LoopInGameThreadAfterFrames = function(_, cb) frame = cb end
+        ExecuteInGameThread = function() end
+        os.clock = function() return now end
+        now = 1
+        local bridge = require("main")
+        local pc = { IsValid=function() return true end,
+            IsInputKeyDown=function() return false end, WasInputKeyJustPressed=function() return false end }
+        local ui = bridge.ui
+        ui.get_cached_pc = function() return pc end
+        ui._locks.modal = {}
+        clicks, escapes = 0, 0
+        ui.tick_game_thread = function()
+            if ui:get_lmb_active() then clicks = clicks + 1 end
+        end
+        ui.handle_escape = function() escapes = escapes + 1 end
+        bridge.hotkeys:install()
+        bridge.start()
+    """, tmp_path.as_posix())
+    relay.execute("now = 1; handlers.ESCAPE()")
+    game.execute("frame(); assert(escapes == 0)")
+    relay.execute("now = 1.02; handlers.LEFT_MOUSE_BUTTON(); handlers.ESCAPE()")
+    game.execute("now = 1.03; frame(); now = 1.06; frame(); assert(clicks == 1 and escapes == 1)")
+    relay.execute("now = 2; handlers.LEFT_MOUSE_BUTTON()")
+    game.execute("now = 5; frame(); assert(clicks == 1)")

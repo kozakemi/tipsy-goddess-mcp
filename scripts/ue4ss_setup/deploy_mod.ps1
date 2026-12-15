@@ -7,7 +7,7 @@
     - Refuses to modify files while PUKEY GODDESS SHOT TRICK is running.
     - Syncs ue4ss_mod/TipsyGoddessMCP/ (Scripts/*.lua + assets\ + enabled.txt) cleanly into
       <GameRoot>\PUKEY_GODDESS_SHOT_TRICK\Binaries\Win64\ue4ss\Mods\TipsyGoddessMCP\.
-    - Removes stale files inside destination TipsyGoddessMCP\ only (never touches other mods).
+    - Mirrors the bridge and installs its isolated TipsyGoddessInput companion.
     - Idempotently ensures `TipsyGoddessMCP : 1` (or `0` with -Disable) in mods.txt without
       disturbing any unrelated mod entries or comments.
     - Creates the default shared IPC directory (%LOCALAPPDATA%\TipsyGoddessMCP\ipc) so the
@@ -60,10 +60,16 @@ $build = "unversioned"
 if ((Test-Path (Join-Path $repoRoot ".git")) -and (Get-Command git -ErrorAction SilentlyContinue)) {
     $revision = git -C $repoRoot rev-parse --short=12 HEAD
     if ($LASTEXITCODE -ne 0) { throw "Cannot identify deployment revision." }
-    $changes = git -C $repoRoot status --porcelain --untracked-files=all -- ue4ss_mod/TipsyGoddessMCP/Scripts
+    $changes = git -C $repoRoot status --porcelain --untracked-files=all -- ue4ss_mod/TipsyGoddessMCP/Scripts ue4ss_mod/TipsyGoddessInput/Scripts
     if ($LASTEXITCODE -ne 0) { throw "Cannot check script changes." }
     $build = if ($changes) { "$revision-dirty" } else { $revision }
 }
+
+# Isolate key callbacks from the Lua state used for engine hooks.
+$inputName = "TipsyGoddessInput"
+$inputScripts = Join-Path $modsDir "$inputName\Scripts"
+New-Item -ItemType Directory -Force -Path $inputScripts | Out-Null
+Copy-Item -LiteralPath (Join-Path $repoRoot "ue4ss_mod\$inputName\Scripts\main.lua") -Destination $inputScripts -Force
 
 # 2. Sync Scripts/*.lua cleanly (idempotent mirror inside TipsyGoddessMCP\Scripts only)
 New-Item -ItemType Directory -Force -Path $dstScriptsDir | Out-Null
@@ -88,6 +94,7 @@ if ($build -eq "unversioned" -or $build.EndsWith("-dirty")) {
     $snapshot = Join-Path $env:LOCALAPPDATA "TipsyGoddessMCP\diagnostics\$stamp-$build"
     New-Item -ItemType Directory -Path $snapshot -Force | Out-Null
     Copy-Item -LiteralPath $dstScriptsDir -Destination $snapshot -Recurse
+    Copy-Item -LiteralPath $inputScripts -Destination (Join-Path $snapshot $inputName) -Recurse
     $build = "$stamp-$build"
 }
 Set-Content -LiteralPath (Join-Path $dstModDir "build.txt") -Value $build -Encoding ASCII
@@ -127,7 +134,7 @@ if ($Disable) {
 
 # 4. Idempotently update mods.txt without touching unrelated mods
 $desiredValue = if ($Disable) { "0" } else { "1" }
-$desiredLine  = "${modName} : ${desiredValue}"
+$desiredLine = "${inputName} : $desiredValue`r`n${modName} : ${desiredValue}"
 
 if (Test-Path $modsTxt) {
     $lines = Get-Content -Path $modsTxt -Encoding UTF8
@@ -136,6 +143,7 @@ if (Test-Path $modsTxt) {
     $inserted = $false
 
     foreach ($line in $lines) {
+        if ($line -match "^\s*${inputName}\s*:\s*[01]\s*$") { continue }
         if ($line -match "^\s*${modName}\s*:\s*[01]\s*$") {
             if (-not $found) {
                 $newLines.Add($desiredLine)

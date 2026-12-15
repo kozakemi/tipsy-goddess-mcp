@@ -2,10 +2,9 @@
 -- Game: PUKEY GODDESS SHOT TRICK (UE 5.8 / /Script/Bacchus)
 -- Protocol: docs/protocol.md v1.0 (pure Lua, zero C++, zero directory listing)
 --
--- Threading Model:
---   LoopInGameThreadWithDelay drives the tick. Older builds use LoopAsync + ExecuteInGameThread.
---   ALL UObject reads, UFunction invocations, and UMG mutations happen strictly inside
---   ExecuteInGameThread (or game-thread hook callbacks) wrapped in pcall + :IsValid().
+-- On supported builds EngineTick samples input every frame and throttles IPC
+-- separately. The TipsyGoddessInput Lua state only relays fixed key timestamps.
+-- The bridge touches UObjects on the game thread. Older builds use a timed loop.
 
 -- Ensure sibling Scripts/*.lua modules are always resolvable via require()
 local script_dir

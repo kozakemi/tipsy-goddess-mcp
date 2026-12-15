@@ -3109,7 +3109,7 @@ local function rect_has(r, x, y)
 end
 
 -- ============================================================================
--- Robust page click detection (100% GameThread — zero RegisterKeyBind!)
+-- Page clicks use the same game-thread mouse state as the other modal controls.
 --   hovered = layout rect hit (GetMousePositionOnViewport) OR UWidget:IsHovered OR FGeometry rect hit
 --             (GetMousePositionOnPlatform vs GetCachedGeometry + SlateBlueprintLibrary, only if non-zero)
 --   click   = IsPressed rising edge OR (GameThread PC LMB edge AND hovered)

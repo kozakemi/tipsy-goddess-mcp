@@ -1,5 +1,5 @@
--- TipsyGoddessMCP In-Game Hotkeys Module (100% GameThread APlayerController polling)
--- Poll on the game thread to keep key handling and UI changes on the same thread.
+-- In-game hotkeys run on the game thread. Use PlayerController edges during
+-- play and the isolated input relay while the native modal lock blocks them.
 -- Rising edges and debounce guards prevent repeated actions while a key is held.
 -- Provides debounced hotkeys for:
 -- - F8:  Toggle global AI takeover pause/resume (releases any held Goddess turn immediately)

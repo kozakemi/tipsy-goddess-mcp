@@ -1201,6 +1201,58 @@ def test_search_rematch_survives_between_match_snapshot(tmp_path: Path, entry: s
     assert not env.search_sub.pending_fade_out
 
 
+@pytest.mark.parametrize("transition", ["another_world", "search_ended"])
+def test_pending_rematch_belongs_to_the_search_that_requested_it(tmp_path: Path, transition: str) -> None:
+    env, _ = _pure_battle_with_timers(tmp_path)
+    env.exec.was_in_match = True
+    env.search_sub._in_search = True
+    env.fire_hook("/Script/Bacchus.BCS_SearchModeSubsystem:Start", env.search_sub)
+    starts = []
+    if transition == "another_world":
+        env.exec.update_latest_state(env.exec, env.lt({"game": {"in_match": False}}), env.lt({}))
+        current = env._lua.globals()._MOCK_FIRST
+        current.BCS_MainGameSubsystem = env.new_uobj("OtherGame")
+        current.BCS_MainGameSubsystem.Start = lambda *_: starts.append("other")
+        other = env.new_uobj("OtherSearch", {"active": True})
+        other.IsInGamePhase = lambda _: other.active
+        other.EndGamePhase = lambda _: setattr(other, "active", False)
+        current.BCS_SearchModeSubsystem = other
+    else:
+        env.search_sub._in_search = False
+        env.main_game.Start = lambda *_: starts.append("ended")
+    env.flush_deferred()
+    assert not starts
+    if transition == "another_world":
+        assert other.active
+
+
+@pytest.mark.parametrize("leave", [True, False])
+def test_start_watchdog_is_scoped_to_the_current_match(tmp_path: Path, leave: bool) -> None:
+    env, _ = _pure_battle_with_timers(tmp_path)
+    env.main_game.Start = lambda *_: None
+    env.exec.execute_pure_battle_rematch(env.exec, "config_applied")
+    if leave:
+        env.exec.on_left_match(env.exec)
+    env.flush_deferred()
+    assert len(env.asc.reactivated) == (0 if leave else 1)
+
+
+@pytest.mark.parametrize("transition", ["same_table", "leave", "world_change"])
+def test_delayed_start_stats_only_apply_to_the_original_table(tmp_path: Path, transition: str) -> None:
+    env, _ = _pure_battle_with_timers(tmp_path)
+    env.exec.pending_pure_battle_fam_max = 108
+    env.fire_hook(env.exec.cfg.assets.lifecycle_abilities.start + ":K2_ActivateAbility", env.new_uobj("Start"))
+    assert env.g_status.DefaultAlcoholMax == 108
+    if transition == "leave":
+        env.exec.on_left_match(env.exec)
+    elif transition == "world_change":
+        other = env.new_uobj("OtherGame", {"Bartender": env.bartender})
+        env._lua.globals()._MOCK_FIRST.BCS_MainGameSubsystem = other
+    env.g_status.DefaultAlcoholMax = 47
+    env.flush_deferred()
+    assert env.g_status.DefaultAlcoholMax == (108 if transition == "same_table" else 47)
+
+
 def test_rematch_waits_if_search_does_not_exit(tmp_path: Path) -> None:
     env, save = _pure_battle_with_timers(tmp_path)
     env.search_sub._in_search = True

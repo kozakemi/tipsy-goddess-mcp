@@ -1849,8 +1849,30 @@ function action_executor:install_cpp_override_hooks()
 
     -- A Continue can resume search without Start. Both entry points schedule
     -- the same guarded handoff, without retaining a UObject from this hook.
-    self:register_hook_once("/Script/Bacchus.BCS_SearchModeSubsystem:Start", function()
-        self:schedule_pure_battle_rematch("search_mode_intercepted", 250)
+    self:register_hook_once("/Script/Bacchus.BCS_SearchModeSubsystem:Start", function(ctx)
+        local search = ctx and ctx:get()
+        if is_valid(search) then
+            self:schedule_pure_battle_rematch("search_mode_intercepted", 250, search)
+        end
+    end)
+end
+
+local function obj_key(o)
+    local ok, addr = pcall(function() return o:GetAddress() end)
+    if ok and addr ~= nil then
+        return tostring(addr)
+    end
+    return tostring(o)
+end
+
+-- Keep only scalar identities across frames. The world can change before the
+-- next snapshot reports that the player has left the previous table.
+local function defer_table_start(self, main_game, delay_ms, fn)
+    local match_gen, owner = self.match_gen, obj_key(main_game)
+    self:defer_gt(delay_ms, function()
+        if self.match_gen ~= match_gen or not self.ipc:is_pure_battle_mode() then return end
+        local current = safe_find_first("BCS_MainGameSubsystem")
+        if current and obj_key(current) == owner then fn(current) end
     end)
 end
 
@@ -2571,12 +2593,13 @@ function action_executor:install_blueprint_ability_hooks()
             self:clear_all_prethink_state()
             self.rematch_started_signal = true
             if self.ipc and self.ipc:is_pure_battle_mode() then
-                self:enforce_pure_battle_post_start_stats(nil)
-                self:defer_gt(80, function()
-                    if self.ipc and self.ipc:is_pure_battle_mode() then
-                        self:enforce_pure_battle_post_start_stats(nil)
-                    end
-                end)
+                local main_game = safe_find_first("BCS_MainGameSubsystem")
+                if main_game then
+                    self:enforce_pure_battle_post_start_stats(main_game)
+                    defer_table_start(self, main_game, 80, function(current)
+                        self:enforce_pure_battle_post_start_stats(current)
+                    end)
+                end
             end
             self:set_phase("round_settlement", { winner = nil })
             self.ipc:push_event("round_started", nil, "New round started.", { phase = "round_settlement" }, "public")
@@ -6506,14 +6529,8 @@ function action_executor:on_pure_battle_round_outcome(reason_str)
     end
 end
 
-function action_executor:enforce_pure_battle_post_start_stats(main_game)
-    if not self.ipc or not self.ipc:is_pure_battle_mode() then
-        return
-    end
-    local mg = is_valid(main_game) and main_game or safe_find_first("BCS_MainGameSubsystem")
-    if not is_valid(mg) then
-        return
-    end
+function action_executor:enforce_pure_battle_post_start_stats(mg)
+    if not self.ipc or not self.ipc:is_pure_battle_mode() or not is_valid(mg) then return end
     local prog = safe_find_first("BCS_PlayerProgressSubsystem")
     local bartender = safe_prop(mg, "Bartender", nil)
     if is_valid(bartender) and self.pending_pure_battle_fam_max ~= nil and self.pending_pure_battle_fam_max > 0 then
@@ -6777,18 +6794,19 @@ end
 -- ForceEndSearch plays the bar exit sequence. On Continue it queues a held
 -- fade to black about two seconds later, after the table has already faded in.
 -- End just the search phase and let the native table own its transition.
-local function end_search_phase()
+local function end_search_phase(expected_search)
     local search = safe_find_first("BCS_SearchModeSubsystem")
-    if not search then return true end
+    if not search then return expected_search == nil end
+    if expected_search and obj_key(search) ~= expected_search then return false end
     local ok, active = safe_call(search, "IsInGamePhase")
     if not ok then return false end
-    if not active then return true end
+    if not active then return expected_search == nil end
     if not safe_call(search, "EndGamePhase") then return false end
     local checked, still_active = safe_call(search, "IsInGamePhase")
     return checked and still_active == false
 end
 
-function action_executor:schedule_pure_battle_rematch(reason, override_delay_ms)
+function action_executor:schedule_pure_battle_rematch(reason, override_delay_ms, search)
     if not self.ipc or not self.ipc:is_pure_battle_mode() then
         return false
     end
@@ -6804,6 +6822,7 @@ function action_executor:schedule_pure_battle_rematch(reason, override_delay_ms)
     self.pure_battle_rematch_pending = true
     self.rematch_schedule_gen = (self.rematch_schedule_gen or 0) + 1
     local expected_rm_gen = self.rematch_schedule_gen
+    local expected_search = search and obj_key(search)
     local delay_ms = override_delay_ms or (self.cfg.pure_battle and self.cfg.pure_battle.rematch_delay_ms) or 1200
     self:log(string.format("[PureBattle] Scheduling atomic rematch in %dms (reason=%s)", delay_ms, tostring(reason)))
 
@@ -6816,7 +6835,7 @@ function action_executor:schedule_pure_battle_rematch(reason, override_delay_ms)
             self.pure_battle_rematch_pending = false
             return
         end
-        self:execute_pure_battle_rematch(reason)
+        self:execute_pure_battle_rematch(reason, { expected_search = expected_search })
     end)
     return true
 end
@@ -6837,9 +6856,9 @@ function action_executor:execute_pure_battle_rematch(reason, opts)
     if not self:begin_pure_battle_disk_guard() then
         return false, "Story save backup failed"
     end
-    if not end_search_phase() then
-        self:log("[PureBattle] Search phase did not end. Skipping table startup.")
-        return false, "Search phase did not end"
+    if not end_search_phase(opts.expected_search) then
+        self:log("[PureBattle] Search changed or failed to end. Skipping table startup: " .. tostring(reason))
+        return false, "Search changed or failed to end"
     end
     self:cleanup_native_discard("pure_battle_rematch")
     self.match_gen = (self.match_gen or 1) + 1
@@ -7014,20 +7033,8 @@ function action_executor:execute_pure_battle_rematch(reason, opts)
     -- 7. Watchdog fallback: if Start(false) did not auto-launch GA_MainGameState_Start_C within 600ms,
     --    activate GA_MainGameState_Start_C directly via MainGameDirector.AbilitySystem!
     local fb_delay = (self.cfg.pure_battle and self.cfg.pure_battle.start_fallback_delay_ms) or 600
-    -- Bind this watchdog to THIS rematch only. Back-to-back rematches (e.g. search_mode_sweeper followed
-    -- 0.36s later by init_pure_battle) reset rematch_started_signal, so a stale watchdog from the earlier
-    -- rematch would otherwise fire a SECOND GA_MainGameState_Start_C on top of the native Start(false)
-    -- chain, leaving an orphan PlayDrinkToBoard WB_Choise (hands + 挑战加成 panel) stuck on screen.
-    local my_rematch = self.rematch_counter
-    local watchdog = function()
-        if self.rematch_counter ~= my_rematch then
-            return
-        end
-        if self.rematch_started_signal or not self.ipc:is_pure_battle_mode() then
-            return
-        end
-        local mg = safe_find_first("BCS_MainGameSubsystem")
-        if not is_valid(mg) then return end
+    defer_table_start(self, main_game, fb_delay, function(mg)
+        if self.rematch_started_signal then return end
         local ok_a, asc = safe_call(mg, "GetAbilitySystemComponent")
         local start_path = self.cfg.assets and self.cfg.assets.lifecycle_abilities and self.cfg.assets.lifecycle_abilities.start
         local start_cls = start_path and self:load_or_find_class(start_path, true) or nil
@@ -7035,18 +7042,9 @@ function action_executor:execute_pure_battle_rematch(reason, opts)
             safe_call(asc, "K2_GiveAbilityAndActivateOnce", start_cls, 1, nil)
             self:log("[PureBattle] Watchdog activated GA_MainGameState_Start_C via K2_GiveAbilityAndActivateOnce.")
         end
-    end
-    self:defer_gt(fb_delay, watchdog)
+    end)
 
     return true, new_match_id
-end
-
-local function obj_key(o)
-    local ok, addr = pcall(function() return o:GetAddress() end)
-    if ok and addr ~= nil then
-        return tostring(addr)
-    end
-    return tostring(o)
 end
 
 local function widget_on_screen(w)
@@ -7353,7 +7351,7 @@ function action_executor:tick_pure_battle_mode()
         if is_valid(search_sub) then
             local ok_s, in_search = safe_call(search_sub, "IsInGamePhase")
             if ok_s and in_search == true then
-                self:schedule_pure_battle_rematch("search_mode_sweeper", 250)
+                self:schedule_pure_battle_rematch("search_mode_sweeper", 250, search_sub)
                 return
             end
         end

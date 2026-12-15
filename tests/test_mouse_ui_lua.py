@@ -193,7 +193,7 @@ function(ipc_dir)
     local lock_sub = {
         IsValid = function() return true end,
         AcquireLock = function(_, owner, reason, max_s)
-            local h = { id = env.next_handle, owner = owner, reason = reason and reason:ToString() or "" }
+            local h = { id = env.next_handle, owner = owner, reason = reason and reason:ToString() or "", max_s = max_s }
             env.next_handle = env.next_handle + 1
             env.lock_handles[#env.lock_handles + 1] = h
             return h
@@ -531,11 +531,19 @@ def test_deal_compose_mouse_buttons_dialogue_dare_price_cancel_and_counter():
                 h.tick(0.3)
                 assert(e.bill_blocker.vis == 0 and e.deal_yes.vis == 0 and e.deal_no.vis == 0,
                     "counter bill and both buttons must be Visible (0)")
+                local counter_handle = ui._locks.deal_counter.handle
+                assert(counter_handle.owner == ui._dl.host and counter_handle.reason == "TipsyMCP_DealCounter"
+                    and counter_handle.max_s > 0 and counter_handle.max_s < 16,
+                    "the bill owns a native lock capped by the remaining counter deadline")
+                h.tick(0.3)
+                assert(ui._locks.deal_counter.handle == counter_handle, "counter refresh does not renew its lock")
                 -- Esc Game Menu or modal MUST hide counter bill/blocker & suppress counter clicks
                 env.gm_open = true
                 h.tick(0.2)
                 assert(e.bill_blocker.vis == 1 and e.deal_yes.vis == 1 and e.deal_no.vis == 1,
                     "Esc game menu hides deal bill_blocker and counter buttons")
+                assert(not ui._locks.deal_counter and env.released_handles[#env.released_handles] == counter_handle,
+                    "opening the native menu releases just the bill's handle")
                 h.click_at(1038, 854)
                 assert(#exec.calls == 1, "clicking under Esc game menu must not fire counter response")
                 env.gm_open = false
@@ -543,6 +551,7 @@ def test_deal_compose_mouse_buttons_dialogue_dare_price_cancel_and_counter():
                 h.tick(0.2)
                 assert(e.bill_blocker.vis == 1 and e.deal_yes.vis == 1 and e.deal_no.vis == 1,
                     "modal overlay hides deal bill_blocker and counter buttons")
+                assert(ui._locks.modal and not ui._locks.deal_counter, "settings owns its own lock over the hidden bill")
                 ui:modal_input_release("modal_over_bill")
                 h.tick(0.3)
                 assert(e.bill_blocker.vis == 0 and e.deal_yes.vis == 0 and e.deal_no.vis == 0,
@@ -819,6 +828,7 @@ def test_modal_input_is_delivered_once_from_isolated_lua_state(tmp_path: Path) -
         local ui = bridge.ui
         ui.get_cached_pc = function() return pc end
         ui._locks.modal = {}
+        simulated_ui = ui
         clicks, escapes = 0, 0
         ui.tick_game_thread = function()
             if ui:get_lmb_active() then clicks = clicks + 1 end
@@ -833,3 +843,16 @@ def test_modal_input_is_delivered_once_from_isolated_lua_state(tmp_path: Path) -
     game.execute("now = 1.03; frame(); now = 1.06; frame(); assert(clicks == 1 and escapes == 1)")
     relay.execute("now = 2; handlers.LEFT_MOUSE_BUTTON()")
     game.execute("now = 5; frame(); assert(clicks == 1)")
+    game.execute("""
+        simulated_ui._locks = {chat={}}
+        simulated_ui._deferred_lock_releases.chat = {release_at=5.18, hard_deadline=5.35}
+    """)
+    relay.execute("now = 5.01; handlers.LEFT_MOUSE_BUTTON(); handlers.ESCAPE()")
+    game.execute("now = 5.02; frame(); assert(clicks == 1 and escapes == 1)")
+    game.execute("""
+        simulated_ui._deferred_lock_releases.chat = nil
+        simulated_ui._locks = {deal_counter={}}
+        now = 5.1
+        frame()
+        assert(clicks == 1 and escapes == 1)
+    """)

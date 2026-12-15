@@ -1886,6 +1886,7 @@ end
 
 function ui_immersion:poll_lmb_edge(prev_down)
     local down, just = self:get_lmb_state()
+    if self:is_chat_input_closing() then return down, false end
     local edge = just or (down and not prev_down)
     return down, edge
 end
@@ -1940,7 +1941,7 @@ function ui_immersion:poll_native_menu_clicks(now)
         return
     end
     -- A modal page covers the native menus (its backdrop blocks hover): never fire native entries under it
-    if self:is_any_modal_open() then
+    if self:is_any_modal_open() or self.chat_open or self:is_chat_input_closing(now) then
         for _, st in pairs(self._native_click) do
             st.was_pressed = true -- require a fresh press after the page closes
         end
@@ -2503,6 +2504,48 @@ function ui_immersion:release_chat_input_lock(pc)
     self.input_lock_owner = nil
 end
 
+function ui_immersion:is_chat_input_closing(now)
+    return not self.chat_open and (self._deferred_lock_releases.chat ~= nil
+        or (now or os.clock()) - (self._chat_closed_at or -10.0) < 0.05)
+end
+
+function ui_immersion:accepts_modal_input(now)
+    if self:is_chat_input_closing(now) then return false end
+    for tag in pairs(self._locks) do
+        if not self._deferred_lock_releases[tag] then return true end
+    end
+    return false
+end
+
+function ui_immersion:release_deal_counter_lock()
+    self._deferred_lock_releases.deal_counter = nil
+    self:release_input_lock("deal_counter")
+end
+
+function ui_immersion:defer_deal_counter_unlock()
+    local entry = self._locks.deal_counter
+    if not entry then return end
+    local now = os.clock()
+    self._deferred_lock_releases.deal_counter = {
+        release_at = now + 0.18, hard_deadline = now + 0.35, owner = entry.owner,
+    }
+end
+
+function ui_immersion:sync_deal_counter_lock(counter, owner, table_gen, allow_deferred)
+    local entry = self._locks.deal_counter
+    if entry then
+        local same_table = entry.table_gen == table_gen
+        if counter and same_table and entry.deal_id == counter.deal_id and entry.owner == owner then return end
+        if not counter and same_table and allow_deferred and self._deferred_lock_releases.deal_counter then return end
+        self:release_deal_counter_lock()
+    end
+    if counter and is_valid(owner)
+        and self:acquire_input_lock("deal_counter", nil, "TipsyMCP_DealCounter", counter.remaining_s + 0.35, owner) then
+        entry = self._locks.deal_counter
+        entry.deal_id, entry.table_gen = counter.deal_id, table_gen
+    end
+end
+
 -- ============================================================================
 -- Shared modal input (AI settings page + Pure Battle config page)
 -- First holder: remember the PRE-OPEN cursor state, take the input lock, GameAndUI + cursor.
@@ -2544,6 +2587,7 @@ function ui_immersion:modal_input_acquire(key, opts)
     local max_s = tonumber(self.cfg.ui and self.cfg.ui.modal_input_lock_max_s) or 120.0
     local modal_owner = (self.page and is_valid(self.page.host)) and self.page.host or nil
     self:acquire_input_lock("modal", pc, reason, max_s, modal_owner)
+    self:release_deal_counter_lock()
 
     if is_valid(pc) then
         if not self._modal_keep_input then
@@ -3830,6 +3874,7 @@ function ui_immersion:_open_chat_input_impl()
     -- Lock game/menu hotkeys briefly while typing so letters never trigger gameplay actions,
     -- but use GameAndUI (NEVER UIOnly!) so the user can NEVER be softlocked out of clicking or Esc.
     self:acquire_chat_input_lock(pc)
+    self:release_deal_counter_lock()
 
     local wbl = safe_static_find("/Script/UMG.Default__WidgetBlueprintLibrary")
     if is_valid(wbl) then
@@ -3863,6 +3908,7 @@ function ui_immersion:close_chat_input(opts)
     end
 
     local was_open = self.chat_open or self.input_lock_active
+    if self.chat_open then self._chat_closed_at = os.clock() end
     local defer_s = type(opts) == "table" and tonumber(opts.defer_lock_release_s) or nil
     local deferred = false
     if defer_s and defer_s > 0 and self._locks and self._locks.chat ~= nil then
@@ -5864,6 +5910,7 @@ end
 
 --- Level travel destroyed the layer: drop transient visuals + the input lock (state is re-derived next tick).
 function ui_immersion:on_directive_layer_lost()
+    self:release_deal_counter_lock()
     self:stop_choice_motion()
     self:sync_dare_glow(nil)
     if self.chat_open and self.chat_mode == "deal" then self:close_chat_input() end
@@ -6303,6 +6350,7 @@ end
 function ui_immersion:reset_for_scene_change(reason)
     self:log("Resetting UI state for scene change (" .. tostring(reason or "scene_change") .. ")")
     self:invalidate_directive_view()
+    self:release_deal_counter_lock()
     if self._deferred_lock_releases then
         for tag, _ in pairs(self._deferred_lock_releases) do
             self._deferred_lock_releases[tag] = nil
@@ -7051,11 +7099,13 @@ end
 
 function ui_immersion:has_directive_enter_action()
     if self:is_directive_movie_active() then return true end
-    return not self.chat_open and deal_ui.counter_is_shown(self) == true
+    return not self.chat_open and not self:is_chat_input_closing()
+        and self._locks.deal_counter ~= nil and deal_ui.counter_is_shown(self) == true
 end
 
 --- Enter outside the chat line handles the current overlay.
 function ui_immersion:handle_directive_enter()
+    if self:is_chat_input_closing() then return false end
     if self.directive_movie then
         self:finish_directive_movie(os.clock(), "skipped")
         return true
@@ -7068,7 +7118,7 @@ function ui_immersion:handle_directive_enter()
     if (now - (self._dir_last_enter or -10.0)) < 0.25 then
         return false
     end
-    if deal_ui.counter_is_shown(self) then
+    if self._locks.deal_counter and deal_ui.counter_is_shown(self) then
         self._dir_last_enter = now
         return self:respond_deal_counter(true)
     end
@@ -7077,6 +7127,7 @@ end
 
 --- Esc (after chat / settings pages): 点杯模式 → back to the panel; 还价 → 算了; panel → 收起.
 function ui_immersion:handle_directive_escape()
+    if self:is_chat_input_closing() then return false end
     if self:is_directive_movie_active() then return true end
     if self._dir_point ~= nil then
         self._dir_point = nil
@@ -7084,7 +7135,7 @@ function ui_immersion:handle_directive_escape()
         self:open_hypnosis_effect_panel(self:get_directives_view(true))
         return true
     end
-    if self:respond_deal_counter(false) then
+    if self._locks.deal_counter and self:respond_deal_counter(false) then
         return true
     end
     if self._dir_panel.open then
@@ -9016,6 +9067,7 @@ function ui_immersion:mask_deal_description(widget)
 end
 
 function ui_immersion:hide_directive_layer()
+    self:release_deal_counter_lock()
     self:stop_choice_motion()
     self:mask_deal_hand(false)
     self:mask_deal_description(nil)
@@ -9162,13 +9214,18 @@ end
 
 function ui_immersion:render_deal_bill(view, now)
     local e, st = self._dl.e, self._dir_strip
-    local show = st.visible and not self:is_any_page_open() and not self:is_any_modal_open()
+    local allow_counter = not self:is_any_page_open() and not self:is_any_modal_open()
         and not pure_battle_panel_open() and not self:is_game_menu_open()
         and not self._dir_panel.open and not self._dir_point
         and not self:is_directive_movie_active() and not view.native_discard_active
         and (view.phase == "player_turn" or view.phase == "player_choose_drinks")
+    local show = st.visible and allow_counter
+    allow_counter = allow_counter and not self.chat_open and not self:is_hand_check_open()
+        and not self:is_chat_input_closing(now)
     local previous = self._deal.shown_counter
-    local counter = show and st.controls and st or nil
+    local counter = allow_counter and st.controls and e.deal_yes and e.deal_no
+        and is_valid(e.deal_yes.hit or e.deal_yes.w) and is_valid(e.deal_no.hit or e.deal_no.w) and st or nil
+    self:sync_deal_counter_lock(counter, self._dl.host, view.table_gen, allow_counter)
     self._deal.counter_changed = counter ~= nil and
         (previous == nil or previous.deal_id ~= counter.deal_id or previous.table_gen ~= counter.table_gen)
     self._deal.shown_counter = counter
@@ -9219,8 +9276,8 @@ function ui_immersion:render_deal_bill(view, now)
     self:dl_vis(e.deal_kind_dialogue, show_kind_dialogue and 0 or 1)
     self:dl_vis(e.deal_kind_dare, show_kind_dare and 0 or 1)
     self:dl_vis(e.deal_cancel, compose and 0 or 1)
-    self:dl_vis(e.deal_yes, (show and st.controls) and 0 or 1)
-    self:dl_vis(e.deal_no, (show and st.controls) and 0 or 1)
+    self:dl_vis(e.deal_yes, counter and 0 or 1)
+    self:dl_vis(e.deal_no, counter and 0 or 1)
     if not show then return end
     self:dl_set_text(e.bill_title, st.title)
     self:dl_set_text(e.bill_clock, st.clock or "")

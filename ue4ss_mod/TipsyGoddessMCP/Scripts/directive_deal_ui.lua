@@ -123,10 +123,11 @@ return function(deps)
             local price = string.format("%d 币", pd.price)
             if counter then price = price .. "   →   " .. tostring(pd.counter_price) .. " 币" end
             local line = nn(pd.text) or DIR_DEAL_KIND_CN[pd.kind]
-            local seconds = math.max(0, math.ceil(pd.deadline_at - self:directives_clock()))
+            local remaining_s = math.max(0, pd.deadline_at - self:directives_clock())
+            local seconds = math.ceil(remaining_s)
             return {
                 visible = true, stage = counter and "counter" or "waiting", deal_id = pd.deal_id,
-                table_gen = view.table_gen,
+                table_gen = view.table_gen, remaining_s = remaining_s,
                 title = counter and "梵的还价" or "吧台酒账", text = utf8_truncate_units(line, 28, "…"),
                 price = price, clock = string.format("%d 秒", seconds),
                 controls = counter and seconds > 0 and not spectator and bill_phase(view) and not view.native_discard_active,
@@ -318,7 +319,8 @@ return function(deps)
 
     --- Answer the displayed counter after verifying that it still owns this table.
     function deal:respond_deal_counter(accept)
-        if self.chat_open or not deal.counter_is_shown(self) or input_blocked(self) then return false end
+        if self.chat_open or self:is_chat_input_closing() or not deal.counter_is_shown(self)
+            or input_blocked(self) then return false end
         local displayed = self._deal.shown_counter
         local current = self:compute_deal_strip(self:get_directives_view(true))
         if not current.controls or current.deal_id ~= displayed.deal_id or current.table_gen ~= displayed.table_gen then
@@ -326,6 +328,7 @@ return function(deps)
         end
         self._dir_last_fire = os.clock()
         local res = self:call_executor("human_respond_deal_counter", accept == true, current.deal_id)
+        if res.ok == true or res.deal_cancelled == true then self:defer_deal_counter_unlock() end
         if res.ok == true then
             self._deal.shown_counter = nil
             self:log("Deal counter answered: " .. tostring(accept == true))

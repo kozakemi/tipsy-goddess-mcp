@@ -98,7 +98,7 @@ local last_input = {}
 local sampled_input = false
 local function sample_modal_keys(now)
     local edges = ui.modal_keys
-    local locked = next(ui._locks) ~= nil
+    local locked = ui:accepts_modal_input(now)
     for _, name in ipairs(relay_keys) do
         local stamp = ModRef:GetSharedVariable("TipsyGoddessInput." .. name)
         edges[name] = sampled_input and locked and stamp ~= nil and stamp ~= last_input[name]
@@ -107,6 +107,7 @@ local function sample_modal_keys(now)
     end
     sampled_input = true
 end
+
 -- Presentation/UI/media errors are isolated per stage so control polling, command handling, and
 -- truthful state snapshots continue uninterrupted.
 local function run_game_thread_tick(frame_tick)

@@ -968,13 +968,19 @@ function()
             A(ui._dir_strip.visible == true and ui._dir_strip.stage == "counter", "counter strip stage")
             A(ui._dir_strip.price == "100 币   →   150 币" and ui._dir_strip.clock == "14 秒" and ui._dl.e.deal_yes.vis == 0,
                 "counter strip copy, got: " .. tostring(ui._dir_strip.text))
+            A(ui._locks.deal_counter and ui._locks.deal_counter.owner == ui._dl.host and ui:accepts_modal_input(),
+                "the visible counter suppresses native Enter and accepts modal relay input")
             mouse.vx, mouse.vy = 1038, 846
             binds.LEFT_MOUSE_BUTTON()
-            binds.RETURN()
+            ui.modal_keys.Enter = true
             tick(0.05)
+            ui.modal_keys.Enter = nil
             A(exec.respond_calls == 1 and last_call().accept and last_call().deal_id == "deal_1",
-                "simultaneous Enter and mouse submit one intent for the visible counter")
+                "relayed Enter and mouse submit one intent even with native input locked")
+            A(ui._locks.deal_counter and ui._deferred_lock_releases.deal_counter and not ui:accepts_modal_input(),
+                "the answering key cannot reach gameplay during the short release guard")
             tick(0.3)
+            A(not ui._locks.deal_counter, "answer guard releases the counter lock")
 
             set_view({pending_deal = counter("deal_2")})
             tick(0.2)
@@ -1005,7 +1011,8 @@ function()
             exec.view.pending_deal.deadline_at = os.time()
             binds.RETURN()
             tick(0.05)
-            A(exec.respond_calls == 3 and ui._dl.e.deal_yes.vis == 1 and ui._dir_strip.clock == "0 秒",
+            A(exec.respond_calls == 3 and not ui._locks.deal_counter
+                and ui._dl.e.deal_yes.vis == 1 and ui._dir_strip.clock == "0 秒",
                 "a counter becomes ineligible at its deadline even before the timeout event arrives")
             set_view({deals_this_deal = 1})
             ui:on_directive_event({type = "deal_expired", data = {deal_id = "timed"}})
@@ -1021,7 +1028,8 @@ function()
             binds.ESCAPE()
             binds.B()
             tick(0.05)
-            A(exec.respond_calls == 3 and not ui.chat_open and ui._dl.e.bill_blocker.vis == 1,
+            A(exec.respond_calls == 3 and not ui.chat_open and not ui._locks.deal_counter
+                and ui._dl.e.bill_blocker.vis == 1,
                 "discard owns Enter, Esc and the mouse while native hand input is required")
 
             set_view({pending_deal = counter("lost_layer")})
@@ -1030,6 +1038,25 @@ function()
             binds.RETURN()
             tick(0.05)
             A(exec.respond_calls == 3, "the lost directive layer cannot answer a counter")
+
+            set_view({pending_deal = counter("under_chat")})
+            tick(0.3)
+            A(ui._locks.deal_counter and ui:open_chat_input() and ui._locks.chat and not ui._locks.deal_counter,
+                "chat takes ownership when opened above a counter")
+            tick(0.2)
+            ui.modal_keys.Escape, ui.modal_keys.Enter, ui.modal_keys.LeftMouseButton = true, true, true
+            tick(0.05)
+            ui.modal_keys.Escape, ui.modal_keys.Enter, ui.modal_keys.LeftMouseButton = nil, nil, nil
+            A(not ui.chat_open and ui._deferred_lock_releases.chat and not ui:accepts_modal_input()
+                and not ui._locks.deal_counter and exec.respond_calls == 3,
+                "same-frame modal Enter, Escape and mouse are still owned by the closing chat")
+            A(not ui:handle_directive_enter() and not ui:handle_directive_escape() and exec.respond_calls == 3,
+                "native key dispatch cannot answer the counter while the chat lock is deferring")
+            tick(0.4)
+            A(not ui._locks.chat and ui._locks.deal_counter and ui:accepts_modal_input(),
+                "the same counter resumes only after chat releases its own lock")
+            ui:reset_for_scene_change("test_counter")
+            A(not ui._locks.deal_counter, "scene reset releases the counter immediately")
 
             -- A spectator can see both prices and the request but cannot answer for the AI.
             ipc_client.seat_leases.player.effective_mcp = true
@@ -1058,6 +1085,17 @@ function()
         A(not ui._dir_strip.visible and ui._dl.e.deal_btn.vis == 1, "bill closes and spent offer stays hidden")
         set_view({})
         tick(0.3)
+
+        A(ui:open_chat_input(), "open ordinary chat over a ready bar-deal entry")
+        tick(0.2)
+        mouse.vx, mouse.vy = 1760, 1024
+        ui.modal_keys.LeftMouseButton = true
+        binds.LEFT_MOUSE_BUTTON()
+        ui:close_chat_input()
+        ui:tick_game_thread()
+        ui.modal_keys.LeftMouseButton = nil
+        A(not ui.chat_open and not ui:is_deal_composing(), "closing chat does not replay a same-frame click on the bar-deal entry")
+        tick(0.1)
 
         A(ui:open_deal_bar() and ui._locks.chat, "compose holds the chat input lock")
         ui.chat_input.text = "这单来自上一桌"

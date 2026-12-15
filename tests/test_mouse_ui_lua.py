@@ -749,3 +749,42 @@ def test_e_key_3d_bar_input_restore_and_cross_travel_lock_handle():
             """
         )
         assert run(h) == "ok"
+
+
+def test_single_frame_taps_between_bridge_ticks(tmp_path: Path) -> None:
+    lua = _make_lua()
+    lua.execute("""
+        local cfg = require("config")
+        cfg.ipc.dir = ...
+        local bridge = require("main")
+        local now, frame, pressed = 0, nil, false
+        local key_count, clicks, bridge_ticks = 0, 0, 0
+        os.clock = function() return now end
+        EngineTickAvailable = true
+        ExecuteInGameThread = function() end -- do not launch a live server
+        LoopInGameThreadWithDelay = function() error("expected the frame scheduler") end
+        LoopInGameThreadAfterFrames = function(n, callback)
+            assert(n == 1)
+            frame = callback
+        end
+        local pc = {
+            IsValid = function() return true end,
+            IsInputKeyDown = function() return false end,
+            WasInputKeyJustPressed = function(_, k) return pressed and k.KeyName == "F5" end,
+        }
+        bridge.ui.get_cached_pc = function() return pc end
+        bridge.ui.toggle_ai_settings_page = function() key_count = key_count + 1 end
+        bridge.hotkeys:install()
+        bridge.ui.get_lmb_state = function() return pressed, pressed end
+        bridge.ui.tick_game_thread = function() if pressed then clicks = clicks + 1 end end
+        bridge.executor.tick_deferred = function() bridge_ticks = bridge_ticks + 1 end
+        bridge.start()
+        now = 1
+        frame()
+        now, pressed = 1.008, true
+        frame()
+        now, pressed = 1.016, false
+        frame()
+        assert(key_count == 1 and clicks == 1, "one-frame key and mouse edges must reach the UI once")
+        assert(bridge_ticks == 1, "mouse edge must not accelerate timers or IPC")
+    """, tmp_path.as_posix())

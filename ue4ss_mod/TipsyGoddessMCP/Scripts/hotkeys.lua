@@ -159,7 +159,7 @@ function hotkeys:bind_safe(action_name, key_name, callback, custom_debounce_s)
     return true
 end
 
---- Poll all registered hotkeys 100% on the UE GameThread (called from main.lua 50Hz tick).
+--- Poll all registered hotkeys 100% on the UE GameThread (called from main.lua before UI dispatch).
 function hotkeys:tick_game_thread()
     if not self.installed or #self.bindings == 0 then
         return

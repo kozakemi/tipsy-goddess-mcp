@@ -85,10 +85,14 @@ local function run_stage_isolated(stage_name, fn, now, on_error)
     return false, res
 end
 
--- Single game-thread tick: lightweight UI/timers at 50Hz; IPC/snapshot throttled by active-seat state.
+-- UE exposes JustPressed for one frame. A 20 ms timer misses short taps at 60+ FPS.
+-- Sample input every engine frame but leave the bridge and ordinary UI updates on their own clock.
+local interval_ms = config.ipc.poll_interval_ms
+local last_bridge_tick = -10.0
+local last_mouse_down = false
 -- Presentation/UI/media errors are isolated per stage so control polling, command handling, and
 -- truthful state snapshots continue uninterrupted.
-local function run_game_thread_tick()
+local function run_game_thread_tick(frame_tick)
     local now = os.clock()
     local is_live_loop = (type(LoopInGameThreadWithDelay) == "function")
     local any_seat_active = ipc_client:has_any_active_seat()
@@ -97,6 +101,14 @@ local function run_game_thread_tick()
     run_stage_isolated("hotkeys_tick", function()
         hotkeys:tick_game_thread()
     end, now)
+
+    local bridge_due = not frame_tick or now - last_bridge_tick >= interval_ms / 1000
+    if frame_tick then
+        local down, pressed = ui:get_lmb_state()
+        local mouse_changed = pressed or down ~= last_mouse_down
+        last_mouse_down = down
+        if not bridge_due and not mouse_changed and not ui.page_open then return end
+    end
 
     -- 1. Lightweight UI tick (cached UButton clicks, Title Menu injection, chat IME focus, banners)
     run_stage_isolated("ui_tick", function()
@@ -109,6 +121,9 @@ local function run_game_thread_tick()
     run_stage_isolated("pb_ui_tick", function()
         pb_ui:tick_game_thread()
     end, now)
+
+    if not bridge_due then return end
+    last_bridge_tick = now
 
     -- 2. Drain single-threaded game-thread deferred timers (O(1) when empty)
     run_stage_isolated("executor_tick_deferred", function()
@@ -263,18 +278,21 @@ local function start_bridge()
         pcall(function() hotkeys:install() end)
     end
 
-    -- Start 20ms (50Hz) polling loop 100% on the UE GameThread via LoopInGameThreadWithDelay!
-    -- Eliminates LoopAsync background-thread Lua registry/stack races & per-tick closure allocations.
-    local interval_ms = (config.ipc and config.ipc.poll_interval_ms) or 50
-    local function run_tick_safe()
-        local ok, err = pcall(run_game_thread_tick)
+    local function run_tick_safe(frame_tick)
+        local ok, err = pcall(run_game_thread_tick, frame_tick)
         if not ok then
             log("Tick error: " .. tostring(err))
         end
         tick_in_flight = false
     end
 
-    if type(LoopInGameThreadWithDelay) == "function" then
+    if EngineTickAvailable and type(LoopInGameThreadAfterFrames) == "function" then
+        LoopInGameThreadAfterFrames(1, function()
+            run_tick_safe(true)
+            return false
+        end)
+        log(string.format("Started per-frame GameThread input with %dms bridge interval.", interval_ms))
+    elseif type(LoopInGameThreadWithDelay) == "function" then
         LoopInGameThreadWithDelay(interval_ms, function()
             run_tick_safe()
             return false -- keep looping on UE GameThread

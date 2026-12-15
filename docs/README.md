@@ -4,6 +4,7 @@
 
 | 想了解什么 | 从这里开始 |
 | --- | --- |
+| 闪退、命令卡住时怎么查，代码按什么顺序拆 | [故障记录与重构方案](refactoring_plan.md) |
 | 安装前如何备份，发现进度异常怎么办 | [备份位置和恢复方法](../README.md#save-protection) · 同时使用其他 Mod 时建议另留一份副本 |
 | 鼠标聊天、开价和回应还价 | [酒桌操作速查](../README.md#table-controls) · [界面与交互](directive_system_design.md#8-界面与交互p4) |
 | 安装、接入、玩法与测试命令 | [项目首页](../README.md) · [RE-UE4SS 安装和部署](../scripts/ue4ss_setup/README.md) |

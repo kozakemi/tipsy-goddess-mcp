@@ -2893,8 +2893,7 @@ class IPCBridge:
         await_ack: bool,
     ) -> CommandAck | None:
         async with self._cmd_lock[seat]:
-            self._cmd_seq[seat] += 1
-            seq = self._cmd_seq[seat]
+            seq = self._cmd_seq[seat] + 1
             cmd_id = f"cmd_{self.server_session_id}_{seat}_{seq}"
             env = CommandEnvelope(
                 protocol_version=PROTOCOL_VERSION,
@@ -2912,6 +2911,9 @@ class IPCBridge:
                 self.ipc_dir
                 / f"cmd_{self.server_session_id}_{seat}_{seq:08d}.json"
             )
+            _atomic_write_json(cmd_path, env.model_dump())
+            # Commit the sequence and register the ACK before the poll task can run.
+            self._cmd_seq[seat] = seq
             fut: asyncio.Future[CommandAck] | None = None
             if await_ack:
                 loop = asyncio.get_running_loop()
@@ -2919,7 +2921,6 @@ class IPCBridge:
                 self._pending_acks[cmd_id] = fut
                 self._pending_cmd_paths[cmd_id] = cmd_path
 
-            _atomic_write_json(cmd_path, env.model_dump())
             # Update latest_cmd_seq hint in control.json
             try:
                 self._write_control_file()

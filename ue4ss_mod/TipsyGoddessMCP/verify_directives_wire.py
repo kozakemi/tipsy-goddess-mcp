@@ -30,6 +30,7 @@ import threading
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 MOD_DIR = Path(__file__).resolve().parent
 SCRIPTS_DIR = MOD_DIR / "Scripts"
@@ -40,6 +41,7 @@ for _p in (str(REPO_ROOT), str(MOD_DIR)):
         sys.path.insert(0, _p)
 
 from verify_directives_integration import LUA_FAKE_WORLD, build_world  # noqa: E402
+from mcp_server.protocol import CommandAck, Seat  # noqa: E402
 
 # The "native game" side of the fake world + the Scripts/main.lua game-thread tick (steps 2-6).
 LUA_GAME = r"""
@@ -170,6 +172,16 @@ end
 """
 
 
+def _build_lua_game(ipc_dir: str):
+    from lupa.lua54 import LuaRuntime
+
+    lua = LuaRuntime(unpack_returned_tuples=True)
+    lua.execute(f'package.path = "{SCRIPTS_DIR.as_posix()}/?.lua;" .. package.path')
+    lua.execute("_G.TIPSY_MCP_NO_AUTOSTART = true")
+    world = build_world(lua, ipc_dir)
+    return world, lua.eval(LUA_GAME)(world)
+
+
 class LuaGame:
     """The Lua bridge + fake game world, driven from one dedicated thread (lupa runtimes are single-threaded)."""
 
@@ -207,13 +219,7 @@ class LuaGame:
 
     def _run(self) -> None:
         try:
-            from lupa.lua54 import LuaRuntime
-
-            lua = LuaRuntime(unpack_returned_tuples=True)
-            lua.execute(f'package.path = "{str(SCRIPTS_DIR).replace(chr(92), "/")}/?.lua;" .. package.path')
-            lua.execute("_G.TIPSY_MCP_NO_AUTOSTART = true")
-            world = build_world(lua, self._ipc_dir)
-            self._g = lua.eval(LUA_GAME)(world)
+            _, self._g = _build_lua_game(self._ipc_dir)
         except BaseException as exc:
             self._error = exc
             self._ready.set()
@@ -344,6 +350,80 @@ def _tools(state: dict[str, Any]) -> dict[str, Any]:
         if isinstance(entry, dict) and entry.get("tool"):
             out[entry["tool"]] = entry
     return out
+
+
+async def command_publication_scenario(ipc_dir: Path) -> list[str]:
+    """Step the Lua tick and Python poll explicitly while injecting file write failures."""
+    from mcp_server import ipc_bridge
+
+    errors: list[str] = []
+    ipc_dir.mkdir()
+    world, game = _build_lua_game(ipc_dir.as_posix())
+    config = _make_config(ipc_dir, REPO_ROOT / "data", 0)
+    bridge = ipc_bridge.IPCBridge(config)
+    await bridge.claim_seat("player", "publication-player")
+    await bridge.claim_seat("goddess", "publication-goddess")
+    game.settings_on()
+    game.tick()
+    await bridge._scan_state_files()
+
+    async def send(seat: Seat, line: str) -> CommandAck | None:
+        return await bridge._dispatch_command(
+            seat=seat, action="say_dialogue", decision_id=None, params={"text": line},
+            dialogue=None, await_ack=True,
+        )
+
+    async def check_round_trip(seat: Seat, line: str, seq: int) -> None:
+        task = asyncio.create_task(send(seat, line))
+        await asyncio.sleep(0)  # send publishes before suspending to wait for the Lua ACK
+        game.tick()
+        await bridge._scan_state_files()
+        ack = await task
+        if (ack is None or ack.status != "ok" or ack.seat != seat or ack.seq != seq
+                or ack.cmd_id != f"cmd_{bridge.server_session_id}_{seat}_{seq}"):
+            errors.append(f"{line}: expected a successful ACK for {seat} command {seq}, got {ack}")
+
+    write_error = PermissionError("injected command write failure")
+    with patch.object(ipc_bridge, "_atomic_write_json", side_effect=write_error):
+        try:
+            await send("player", "unpublished")
+        except PermissionError as exc:
+            if exc is not write_error:
+                errors.append(f"expected the original command write error, got {exc}")
+        else:
+            errors.append("command write error did not reach the caller")
+    if list(ipc_dir.glob("cmd_*.json")):
+        errors.append("the failed write should leave no published command")
+
+    atomic_write_json = ipc_bridge._atomic_write_json
+
+    def fail_control_write(path: Path, payload: dict[str, Any]) -> None:
+        if path.name == "control.json":
+            raise PermissionError("injected control write failure")
+        atomic_write_json(path, payload)
+
+    control_path = ipc_dir / "control.json"
+    previous_control = control_path.read_bytes()
+    with patch.object(ipc_bridge, "_atomic_write_json", fail_control_write):
+        await check_round_trip("goddess", "control write failed", 1)
+    if control_path.read_bytes() != previous_control:
+        errors.append("the control hint changed despite the injected control write failure")
+    await check_round_trip("goddess", "after control write failure", 2)
+    await check_round_trip("player", "after command write failure", 1)
+
+    ack_timeout = config.ipc.command_ack_timeout_seconds
+    config.ipc.command_ack_timeout_seconds = 0.01
+    timed_out = await send("player", "late ACK")  # Lua has not ticked since publication
+    config.ipc.command_ack_timeout_seconds = ack_timeout
+    if timed_out is None or timed_out.error_code != "COMMAND_ACK_TIMEOUT" or timed_out.seq != 2:
+        errors.append(f"expected command 2 to time out waiting for its ACK, got {timed_out}")
+    await check_round_trip("player", "after ACK timeout", 3)
+    game.tick()  # a second drain must not repeat any of the published commands
+    lines = list(world.UI.dialogue.values())
+    if lines != ["goddess:control write failed", "goddess:after control write failure",
+                 "player:after command write failure", "player:late ACK", "player:after ACK timeout"]:
+        errors.append(f"expected each published command to execute once in order, got {lines}")
+    return errors
 
 
 async def wire_scenario(game: LuaGame, tmp_dir: Path) -> list[str]:
@@ -695,6 +775,9 @@ def run_wire_suite() -> list[str]:
     logging.disable(logging.INFO)  # the server's own start/stop chatter is noise inside a test run
     with tempfile.TemporaryDirectory(prefix="tipsy_wire_") as tmp:
         tmp_dir = Path(tmp)
+        publication_errors = asyncio.run(command_publication_scenario(tmp_dir / "publication"))
+        if not publication_errors:
+            print("[PASS] File IPC command publication (failed command write, failed control hint, and late ACK).")
         game = LuaGame(str(tmp_dir / "ipc"))
         game.start()
         try:
@@ -713,7 +796,7 @@ def run_wire_suite() -> list[str]:
             print("[PASS] Directive wire suite (real Lua bridge <-> real Python MCP server over the file IPC: "
                   "催眠→吻我, 台词交易→还价→成交→履约, 交易逼敢留→推杯, 洗牌窗 peek→敢留→反锁, "
                   "这回合你先选 end to end, 你别喝了→自由提案) verified.")
-        return errors
+        return publication_errors + errors
 
 
 def main() -> int:

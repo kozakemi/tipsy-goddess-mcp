@@ -1197,6 +1197,25 @@ end
 local SEARCH_INTERACT = "/Game/Bacchus/Gameplay/Search/Player/BP_Player_Search.BP_Player_Search_C"
     .. ":InpActEvt_IA_Interact_K2Node_EnhancedInputActionEvent_0"
 
+local function obj_key(o)
+    local ok, addr = pcall(function() return o:GetAddress() end)
+    if ok and addr ~= nil then
+        return tostring(addr)
+    end
+    return tostring(o)
+end
+
+-- Keep only scalar identities across frames. The world can change before the
+-- next snapshot reports that the player has left the previous table.
+local function defer_table_start(self, main_game, delay_ms, fn)
+    local match_gen, owner = self.match_gen, obj_key(main_game)
+    self:defer_gt(delay_ms, function()
+        if self.match_gen ~= match_gen or not self.ipc:is_pure_battle_mode() then return end
+        local current = safe_find_first("BCS_MainGameSubsystem")
+        if current and obj_key(current) == owner then fn(current) end
+    end)
+end
+
 function action_executor:update_latest_state(snapshot_body, handles)
     if handles and is_valid(handles.main_game) and not self.registered_hooks[SEARCH_INTERACT] then
         self:register_hook_once(SEARCH_INTERACT, function() self:resume_free_interaction() end)
@@ -1232,10 +1251,10 @@ function action_executor:update_latest_state(snapshot_body, handles)
                 "[PureBattle] Entering True Pure Battle Mode (cur_stage=%d, cur_plvl=%d -> target_stage=%d, diff=%s, mode=%s); initializing atomically!",
                 cur_lvl, cur_plvl, desired_stage, tostring(pb_cfg.difficulty), tostring(pb_cfg.goddess_hp_mode)
             ))
-            local cap_mgen = self.match_gen
+            local cap_mgen, owner = self.match_gen, obj_key(mg)
             self:defer_gt(250, function()
                 if self.match_gen == cap_mgen and self.was_in_match and not self.pure_battle_rematch_pending and not self.pb_save_guard then
-                    self:execute_pure_battle_rematch("init_pure_battle", { reset_endless = true })
+                    self:execute_pure_battle_rematch("init_pure_battle", { reset_endless = true, expected_game = owner })
                 end
             end)
         end
@@ -1854,25 +1873,6 @@ function action_executor:install_cpp_override_hooks()
         if is_valid(search) then
             self:schedule_pure_battle_rematch("search_mode_intercepted", 250, search)
         end
-    end)
-end
-
-local function obj_key(o)
-    local ok, addr = pcall(function() return o:GetAddress() end)
-    if ok and addr ~= nil then
-        return tostring(addr)
-    end
-    return tostring(o)
-end
-
--- Keep only scalar identities across frames. The world can change before the
--- next snapshot reports that the player has left the previous table.
-local function defer_table_start(self, main_game, delay_ms, fn)
-    local match_gen, owner = self.match_gen, obj_key(main_game)
-    self:defer_gt(delay_ms, function()
-        if self.match_gen ~= match_gen or not self.ipc:is_pure_battle_mode() then return end
-        local current = safe_find_first("BCS_MainGameSubsystem")
-        if current and obj_key(current) == owner then fn(current) end
     end)
 end
 
@@ -6815,6 +6815,8 @@ function action_executor:schedule_pure_battle_rematch(reason, override_delay_ms,
     if self.pure_battle_rematch_pending or (now - self.last_rematch_clock) < cooldown then
         return false
     end
+    local main_game = safe_find_first("BCS_MainGameSubsystem")
+    if not main_game then return false end
     if not self:begin_pure_battle_disk_guard() then
         self:log("[PureBattle] Cannot schedule rematch without a story save backup.")
         return false
@@ -6822,7 +6824,7 @@ function action_executor:schedule_pure_battle_rematch(reason, override_delay_ms,
     self.pure_battle_rematch_pending = true
     self.rematch_schedule_gen = (self.rematch_schedule_gen or 0) + 1
     local expected_rm_gen = self.rematch_schedule_gen
-    local expected_search = search and obj_key(search)
+    local origin = { expected_game = obj_key(main_game), expected_search = search and obj_key(search) }
     local delay_ms = override_delay_ms or (self.cfg.pure_battle and self.cfg.pure_battle.rematch_delay_ms) or 1200
     self:log(string.format("[PureBattle] Scheduling atomic rematch in %dms (reason=%s)", delay_ms, tostring(reason)))
 
@@ -6835,7 +6837,7 @@ function action_executor:schedule_pure_battle_rematch(reason, override_delay_ms,
             self.pure_battle_rematch_pending = false
             return
         end
-        self:execute_pure_battle_rematch(reason, { expected_search = expected_search })
+        self:execute_pure_battle_rematch(reason, origin)
     end)
     return true
 end
@@ -6851,6 +6853,10 @@ function action_executor:execute_pure_battle_rematch(reason, opts)
     local main_game = safe_find_first("BCS_MainGameSubsystem")
     if not is_valid(main_game) then
         return false, "BCS_MainGameSubsystem not available"
+    end
+    if opts.expected_game and obj_key(main_game) ~= opts.expected_game then
+        self:record_timeline("stale_callback_ignored", { callback_result = "world_changed:" .. tostring(reason) })
+        return false, "Main game world changed"
     end
 
     if not self:begin_pure_battle_disk_guard() then

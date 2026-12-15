@@ -1142,7 +1142,7 @@ def test_ekey_ipc_bridge_resets_pure_battle_and_fast_forward_on_session_switch(t
     assert bridge2.config.game.fast_forward is False
 
 
-def _pure_battle_with_timers(tmp_path: Path) -> tuple[Any, Path]:
+def _pure_battle_with_timers(tmp_path: Path, *, before_table: bool = False) -> tuple[Any, Path]:
     env = _make_lua_env(tmp_path)
     save = tmp_path / "GameData.sav"
     save.write_bytes(b"STORY")
@@ -1150,7 +1150,10 @@ def _pure_battle_with_timers(tmp_path: Path) -> tuple[Any, Path]:
     env.exec.cfg.pure_battle.save_guard_dir = (tmp_path / "ipc").as_posix()
     env._lua.execute("LoopInGameThreadWithDelay = function() end")
     env.ipc.set_ui_settings(env.ipc, env.lt({"pure_battle_mode": True}))
-    assert env.exec.capture_pure_battle_save_guard(env.exec, env.progress, None)
+    if before_table:
+        assert env.exec.begin_pure_battle_disk_guard(env.exec)
+    else:
+        assert env.exec.capture_pure_battle_save_guard(env.exec, env.progress, None)
     env.exec.last_pure_sweep_clock = -100.0
     return env, save
 
@@ -1251,6 +1254,28 @@ def test_delayed_start_stats_only_apply_to_the_original_table(tmp_path: Path, tr
     env.g_status.DefaultAlcoholMax = 47
     env.flush_deferred()
     assert env.g_status.DefaultAlcoholMax == (108 if transition == "same_table" else 47)
+
+
+@pytest.mark.parametrize("entry", ["init", "game_over"])
+@pytest.mark.parametrize("travel", [False, True])
+def test_table_start_uses_the_requesting_world_before_the_next_snapshot(
+    tmp_path: Path, entry: str, travel: bool
+) -> None:
+    env, _ = _pure_battle_with_timers(tmp_path, before_table=entry == "init")
+    starts = []
+    env.exec.was_in_match = True
+    env.main_game.Start = lambda *_: starts.append("current")
+    if entry == "init":
+        _snap(env)
+    else:
+        game_over = env.exec.cfg.assets.lifecycle_abilities.game_over
+        env.fire_hook(game_over + ":K2_ActivateAbility", env.new_uobj("GameOver"))
+    if travel:
+        other = env.new_uobj("NextWorld")
+        other.Start = lambda *_: starts.append("other")
+        env._lua.globals()._MOCK_FIRST.BCS_MainGameSubsystem = other
+    env.flush_deferred()
+    assert starts == ([] if travel else ["current"])
 
 
 def test_rematch_waits_if_search_does_not_exit(tmp_path: Path) -> None:

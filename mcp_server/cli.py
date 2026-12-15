@@ -6,6 +6,8 @@ import argparse
 import asyncio
 import logging
 import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -192,6 +194,29 @@ async def run_stdio_seat(config: AppConfig, seat: Seat) -> None:
         await bridge.stop()
 
 
+def _log_server_build() -> None:
+    """The deployed Lua mod and the Python checkout can change independently."""
+    root = Path(__file__).resolve().parents[1]
+    logger = logging.getLogger(__name__)
+    git = shutil.which("git")
+    if not git or not (root / ".git").exists():
+        logger.info("MCP build=unversioned")
+        return
+
+    try:
+        revision = subprocess.check_output(
+            [git, "describe", "--always", "--abbrev=12", "--exclude=*", "--dirty"],
+            cwd=root,
+            stderr=subprocess.PIPE,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            timeout=2,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning("MCP build unavailable (%s)", exc)
+        return
+    logger.info("MCP build=%s", revision.decode("ascii").strip())
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
@@ -203,6 +228,7 @@ def main(argv: list[str] | None = None) -> int:
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
 
+    _log_server_build()
     config = load_config(args.config)
     if args.ipc_dir is not None:
         config.ipc.dir = str(args.ipc_dir)

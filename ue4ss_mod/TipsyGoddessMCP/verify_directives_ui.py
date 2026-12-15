@@ -42,13 +42,16 @@ def check_static() -> list[str]:
     """Static guards: deal copy never mentions 催眠; all required methods defined; hotkeys wired."""
     errors: list[str] = []
     ui_src = (SCRIPTS_DIR / "ui_immersion.lua").read_text(encoding="utf-8")
+    deal_src = (SCRIPTS_DIR / "directive_deal_ui.lua").read_text(encoding="utf-8")
     hk_src = (SCRIPTS_DIR / "hotkeys.lua").read_text(encoding="utf-8")
 
     for name in REQUIRED_UI_METHODS:
-        if f"function ui_immersion:{name}(" not in ui_src:
+        on_host = f"function ui_immersion:{name}(" in ui_src
+        on_deal = f"ui_immersion.{name} = deal_ui.{name}" in ui_src and f"function deal:{name}(" in deal_src
+        if not (on_host or on_deal):
             errors.append(f"ui_immersion.lua missing ui_immersion:{name}")
 
-    for m in re.finditer(r'"([^"\n]+)"', ui_src):
+    for m in re.finditer(r'"([^"\n]+)"', ui_src + "\n" + deal_src):
         s = m.group(1)
         if "交易" in s and "催眠" in s:
             errors.append(f"ui_immersion.lua deal copy must not mention 催眠: {s!r}")

@@ -49,6 +49,7 @@ from mcp_server.protocol import (
     SeatLease,
     VALID_SEATS,
 )
+from mcp_server.turn_decision import action_mutation_signature, turn_decision_candidate
 from mcp_server.voice_catalog import VoiceCatalog
 
 logger = logging.getLogger(__name__)
@@ -1042,39 +1043,6 @@ class IPCBridge:
             ),
         }
 
-    @staticmethod
-    def _action_mutation_signature(snap: RawStateSnapshot) -> tuple[Any, ...]:
-        """Fingerprint of table/hand/alcohol/coins/rule state used to detect completion
-        of in-phase actions (trick card play, rule reroll/reject, hypnosis) even when the UE5
-        Lua bridge keeps the same decision_id."""
-        pending_rule = snap.goddess.pending_rule_proposal
-        d = snap.directives
-        hyp = d.hypnosis
-        eff = hyp.active_effect
-        return (
-            snap.game.decision_id,
-            snap.game.phase,
-            len(snap.player.hand),
-            tuple(c.id for c in snap.player.hand),
-            snap.player.alcohol,
-            snap.player.coins,
-            snap.goddess.alcohol,
-            pending_rule.id if pending_rule is not None else None,
-            len(snap.goddess.active_rules),
-            tuple(
-                (g.consumed, g.known_by_player, g.known_by_goddess, g.drink_id, g.abv)
-                for g in snap.table.glasses
-            ),
-            # v1.2 directive state (Hypnosis may keep the same decision_id)
-            hyp.mod_hand_count,
-            hyp.pending_effect_choice,
-            hyp.casts_this_deal,
-            hyp.kiss_sync_used,
-            (eff.effect, eff.stage, eff.goddess_position, eff.position) if eff is not None else None,
-            d.dare.status,
-            tuple(d.goddess_allowed_positions or ()),
-        )
-
     _ASYNC_COMMENTARY_EVENTS: frozenset[str] = frozenset(
         {
             "goddess_auto_selected_last_glass",
@@ -1415,37 +1383,21 @@ class IPCBridge:
                         payload_opt["quick_rules"] = QUICK_RULES_CHEATSHEET
                     return payload_opt
 
-                decision_id = snap.game.decision_id
-                decision_ready = (
-                    snap.game.in_match
-                    and snap.game.active_seat == seat
-                    and decision_id is not None
-                    and not snap.takeover_control.is_seat_paused(seat)
-                    and decision_id not in self._timed_out_decisions[seat]
+                decision_id, needs_grace_period = turn_decision_candidate(
+                    snap,
+                    seat,
+                    timed_out_decisions=self._timed_out_decisions[seat],
+                    exclude_decision_id=exclude_decision_id,
+                    require_mutation_from=require_mutation_from,
                 )
-                if decision_ready:
-                    if require_mutation_from is not None:
-                        if decision_id != require_mutation_from[0]:
-                            # Lua minted a brand new decision_id (card effect finished!)
-                            pass
-                        else:
-                            # Same decision_id: prefer waiting for Lua to mint a new decision_id
-                            # once RunningSkillEffects finishes; only fall back after
-                            # same_decision_fallback_seconds if state mutated without a bump.
-                            cur_sig = self._action_mutation_signature(snap)
-                            if cur_sig != require_mutation_from:
-                                if mutation_seen_at is None:
-                                    mutation_seen_at = time.monotonic()
-                                if (
-                                    time.monotonic() - mutation_seen_at
-                                ) < same_decision_fallback_seconds:
-                                    decision_ready = False
-                            else:
-                                decision_ready = False
-                    elif decision_id == exclude_decision_id:
-                        decision_ready = False
+                if needs_grace_period:
+                    # Give Lua time to finish RunningSkillEffects and mint a new decision ID.
+                    if mutation_seen_at is None:
+                        mutation_seen_at = time.monotonic()
+                    if time.monotonic() - mutation_seen_at < same_decision_fallback_seconds:
+                        decision_id = None
 
-                if decision_ready and snap is not None and decision_id is not None:
+                if decision_id is not None:
                     # Clear any prior timeout notice since a fresh turn is ready
                     self._last_timeout_notice[seat] = None
                     vctx = (
@@ -2810,7 +2762,7 @@ class IPCBridge:
             and str(enriched_params.get("decision", "")).lower() in ("reject", "reroll")
         )
         pre_action_sig = (
-            self._action_mutation_signature(snap)
+            action_mutation_signature(snap)
             if is_in_phase_mutation_action
             else None
         )

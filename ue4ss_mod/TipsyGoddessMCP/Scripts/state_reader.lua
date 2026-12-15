@@ -35,6 +35,41 @@ local function same_uobj(a, b)
     return a == b
 end
 
+local function make_fname_safe(str)
+    local s = tostring(str or "")
+    if FName ~= nil then
+        local ok, fn = pcall(FName, s)
+        if ok and fn ~= nil then
+            return fn
+        end
+    end
+    return s
+end
+
+local function safe_fname_str(val)
+    if val == nil then
+        return nil
+    end
+    local s
+    if type(val) == "string" then
+        s = val
+    else
+        local ok, res = pcall(function()
+            if val.ToString then
+                return val:ToString()
+            end
+            return tostring(val)
+        end)
+        if ok and type(res) == "string" then
+            s = res
+        end
+    end
+    if not s or s == "" or s == "None" then
+        return nil
+    end
+    return s
+end
+
 local function safe_prop(obj, key, default)
     if not is_valid(obj) then
         return default
@@ -2160,6 +2195,8 @@ function state_reader.project_seat_view(snapshot_body, seat, omniscient)
     })
 end
 
+state_reader.make_fname_safe = make_fname_safe
+state_reader.safe_fname_str = safe_fname_str
 state_reader.is_valid = is_valid
 state_reader.same_uobj = same_uobj
 state_reader.alcohol_stage_from_drinker = alcohol_stage_from_drinker

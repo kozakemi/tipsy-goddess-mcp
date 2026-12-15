@@ -17,6 +17,7 @@
 -- Font note: the game font lacks many symbols — only CJK/ASCII and the proven ● ○ · glyphs are used.
 
 local state_reader = require("state_reader")
+local dare_glow = require("dare_glow")
 
 local is_valid = state_reader.is_valid
 local same_uobj = state_reader.same_uobj
@@ -3075,9 +3076,7 @@ end
 --   hovered = layout rect hit (GetMousePositionOnViewport) OR UWidget:IsHovered OR FGeometry rect hit
 --             (GetMousePositionOnPlatform vs GetCachedGeometry + SlateBlueprintLibrary, only if non-zero)
 --   click   = IsPressed rising edge OR (GameThread PC LMB edge AND hovered)
--- Never register UE4SS RegisterKeyBind(LEFT_MOUSE_BUTTON): in RE-UE4SS v4.0.0, RegisterKeyBind executes
--- its Lua callback on the UE4SS Event Loop thread directly in the mod's shared lua_State concurrently
--- with GameThread LoopInGameThreadWithDelay / RegisterHook ticks, corrupting Lua VM stack/tables.
+-- Poll mouse input on the game thread so page state has one owner.
 -- Every LMB press while a page is open logs ONE throttled [PageClick] diagnostics line.
 -- ============================================================================
 
@@ -5172,7 +5171,7 @@ ui_immersion._deal_safe = deal_safe
 
 local DIR_POSITIONS = { "left", "center", "right" }
 local DIR_POS_CN = { left = "左边", center = "中间", right = "右边" }
-local DIR_GLASS_GETTERS = { left = "GetGlassLeft", center = "GetGlassCenter", right = "GetGlassRight" }
+local DIR_GLASS_GETTERS = dare_glow.glass_getters
 local DIR_GLASS_FALLBACK_X = { left = 0.39, center = 0.50, right = 0.61 }
 local DIR_GLASS_FALLBACK_Y = 0.46
 local DIR_EFFECTS = { "goddess_first", "force_glass", "kiss_sync", "no_drink_taunt" }
@@ -5294,6 +5293,11 @@ function ui_immersion:init_directive_ui_state()
     self._dl_mount_at = -10.0
     self._dir_view = nil
     self._dir_view_at = -10.0
+    self._dare_glow = dare_glow.new(function() return self:get_cached_main_sub() end,
+        function(step, event, op, result)
+            local ex = self.executor
+            if ex and ex.trace_glass then return ex:trace_glass(step, event, op, result) end
+        end)
     self._dir_tex = {}
     self._dir_tex_failed = {}
     self._dir_roll = nil
@@ -5371,6 +5375,10 @@ function ui_immersion:directives_clock()
     return os.time()
 end
 
+function ui_immersion:invalidate_directive_view()
+    self._dir_view_at = -10.0
+end
+
 --- executor:get_directives_view() (contract §7), cached 0.1 s. Falls back to the read-only
 --- directives:snapshot_for_state() when P3's view method is not there yet.
 function ui_immersion:get_directives_view(force, now)
@@ -5414,7 +5422,7 @@ function ui_immersion:call_executor(method, ...)
         return { ok = false, error_code = "UI_NOT_READY", message = nil }
     end
     local ok, res = pcall(ex[method], ex, ...)
-    self._dir_view_at = -10.0 -- re-read the view on the next tick
+    self:invalidate_directive_view()
     if not ok then
         self:log("executor:" .. tostring(method) .. " error: " .. tostring(res))
         return { ok = false, error_code = "UI_ERROR", message = "出了点问题，稍后再试" }
@@ -9357,32 +9365,10 @@ end
 -- Per-tick driver
 -- ----------------------------------------------------------------------------
 
--- Reuse the glass's reveal flipbook only. OpenToPlayer would also reveal its drink.
-function ui_immersion:sync_dare_glow(position)
-    local mark = self._dare_glow
-    if mark and mark.position == position and is_valid(mark.glass) then return end
-    if mark then
-        self._dare_glow = nil
-        safe_call(mark.fx, "SetSpriteColor", mark.color)
-        if mark.started and not safe_prop(mark.glass, "bIsOpenedToPlayer", false) then
-            safe_call(mark.glass, "Deactive Effect")
-        end
-    end
-    if not position then return end
-    local handler = safe_prop(self:get_cached_main_sub(), "GlassPlacementHandler", nil)
-    local ok, glass = safe_call(handler, DIR_GLASS_GETTERS[position])
-    if not ok or not is_valid(glass) then return end
-    local fx = safe_prop(glass, "PaperFlipbook_OpenToPlayer", nil)
-    if not is_valid(fx) then return end
-    local old = fx.SpriteColor
-    mark = { position = position, glass = glass, fx = fx,
-        color = { R = old.R, G = old.G, B = old.B, A = old.A } }
-    self._dare_glow = mark
-    if not safe_prop(glass, "bIsOpenedToPlayer", false) then
-        mark.started = safe_call(glass, "Active Effect", false, nil)
-    end
-    local tinted = safe_call(fx, "SetSpriteColor", { R = 1, G = 0.015, B = 0.09, A = 1 })
-    self:log(string.format("Dare %s: native effect=%s tint=%s", position, tostring(mark.started), tostring(tinted)))
+function ui_immersion:sync_dare_glow(position, view)
+    local table_gen = self.executor and self.executor.table_gen
+    if view and view.table_gen ~= table_gen then position = nil end
+    self._dare_glow:sync(table_gen, position)
 end
 
 function ui_immersion:mask_deal_description(widget)
@@ -9756,7 +9742,7 @@ function ui_immersion:render_directive_layer(view, now)
     local need_pos = ov.force ~= nil or ov.stamp ~= nil or self._dir_point ~= nil
     local gp = need_pos and self:get_glass_canvas_positions(now) or nil
     local below = 72
-    self:sync_dare_glow(ov.dare and ov.dare.position)
+    self:sync_dare_glow(ov.dare and ov.dare.position, view)
     if ov.force and gp and gp[ov.force.position] then
         local p = gp[ov.force.position]
         self:dl_set_text(e.force_txt, ov.force.text)

@@ -286,7 +286,7 @@ function()
         config.ipc.dir = TIPSY_TEST_IPC_DIR_UI
 
         -- ---- fake executor (contract §7): records every human_* call, serves a scripted view ----
-        local exec = { view = nil, calls = {}, play_calls = 0, choose_calls = 0,
+        local exec = { view = nil, table_gen = 1, calls = {}, play_calls = 0, choose_calls = 0,
                        offer_calls = 0, respond_calls = 0 }
         exec.get_directives_view = function(selfx) return selfx.view end
         exec.human_play_hypnosis = function(selfx, opts)
@@ -415,6 +415,7 @@ function()
             local v = {
                 phase = "player_turn", hypnosis_hand_phase = true, can_buy_dare = true, mode = "hell",
                 enabled = true, goddess_is_mcp = true, deal_enabled = true, deal_index = 3, cheers_count = 2,
+                table_gen = exec.table_gen,
                 dare = { enabled = true, uses_remaining = 1, status = "none", via_deal = false },
                 hypnosis = {
                     enabled = true, mod_hand = {}, mod_hand_count = 0, current_chance = 0.65, chance_stage = "B",
@@ -1097,26 +1098,98 @@ function()
         -- ==================================================================
         -- L. 敢留印记 / 交易逼敢留 awaiting_push 条
         -- ==================================================================
-        local glow = mk_widget("flipbook")
-        glow.SpriteColor = {R=1,G=1,B=1,A=1}
-        function glow:SetSpriteColor(color) self.SpriteColor = color end
-        local glass = mk_widget("glass")
-        glass.bIsOpenedToPlayer = false
-        glass.PaperFlipbook_OpenToPlayer = glow
-        glass["Active Effect"] = function(self) self.fx = true end
-        glass["Deactive Effect"] = function(self) self.fx = false end
-        main_sub.GlassPlacementHandler = {IsValid=function() return true end, GetGlassCenter=function() return glass end}
-        exec.view.dare = { enabled = true, uses_remaining = 0, active_position = "center", status = "active", via_deal = false }
-        tick(0.2)
-        ov = ui._dir_overlays
-        A(ov.dare ~= nil and ov.dare.position == "center", "dare overlay on the pushed glass")
-        A(ov.dare.text == "这杯我敢留", "dare marker copy verbatim")
-        A(glass.fx and glow.SpriteColor.G < 0.1 and not glass.bIsOpenedToPlayer, "tint native effect without revealing the cup")
-        exec.view.phase = "round_settlement"
-        exec.view.hypnosis_hand_phase = false
-        tick(0.2)
-        A(not glass.fx and glow.SpriteColor.G == 1 and ui._dl.e.deal_btn.vis == 1 and ui._hyp_hand == nil,
-            "pickup and cheers clear the table overlays")
+        do
+            local function new_glass(green)
+                local fx = mk_widget("flipbook")
+                fx.SpriteColor = {R=0.9,G=green,B=0.7,A=1}
+                fx.writes = 0
+                function fx:SetSpriteColor(color)
+                    self.writes = self.writes + 1
+                    self.SpriteColor = color
+                end
+                local glass = mk_widget("glass")
+                glass.bIsOpenedToPlayer = false
+                glass.PaperFlipbook_OpenToPlayer = fx
+                glass.starts, glass.stops = 0, 0
+                glass["Active Effect"] = function(self, opened)
+                    self.starts = self.starts + 1
+                    self.bIsOpenedToPlayer = self.bIsOpenedToPlayer or opened
+                end
+                glass["Deactive Effect"] = function(self) self.stops = self.stops + 1 end
+                glass.OpenToPlayer = function(self) self.bIsOpenedToPlayer = true end
+                return glass, fx
+            end
+
+            local traces, op_id = {}, 0
+            function exec:trace_glass(step, event, op, result)
+                if event == "begin" then
+                    op_id = op_id + 1
+                    op = op_id
+                end
+                traces[#traces + 1] = {step = step, event = event, op = op, result = result}
+                return op
+            end
+            local dare = {enabled = true, active_position = "center", status = "active"}
+            local glass, glow = new_glass(0.81)
+            local current = glass
+            main_sub.GlassPlacementHandler = {IsValid=function() return true end, GetGlassCenter=function() return current end}
+            set_view({dare = dare})
+            tick(0.2)
+            ov = ui._dir_overlays
+            A(ov.dare ~= nil and ov.dare.position == "center", "dare overlay on the pushed glass")
+            A(ov.dare.text == "这杯我敢留", "dare marker copy verbatim")
+            A(glass.starts == 1 and glow.SpriteColor.G < 0.1 and not glass.bIsOpenedToPlayer,
+                "tint the native effect once and preserve hidden drink information")
+            A(#traces == 2 and traces[1].step == "glow_apply" and traces[1].event == "begin"
+                and traces[2].event == "end" and traces[1].op == traces[2].op and traces[2].result == "ok",
+                "only the native changes emit a paired lifecycle trace")
+
+            current = nil
+            tick(0.1)
+            current = glass
+            tick(0.1)
+            A(glass.starts == 1 and glow.writes == 1, "temporarily missing cup does not replay on its return")
+            exec.view.phase, exec.view.hypnosis_hand_phase = "round_settlement", false
+            tick(0.2)
+            A(glass.stops == 1 and glow.SpriteColor.G == 0.81 and ui._dl.e.deal_btn.vis == 1 and ui._hyp_hand == nil,
+                "pickup and cheers clear the overlays and restore the original color")
+
+            set_view({dare = dare})
+            tick(0.2)
+            local replacement, next_glow = new_glass(0.72)
+            current = replacement
+            tick(0.2)
+            A(glass.stops == 1 and glow.writes == 3 and replacement.starts == 1,
+                "a replacement in the same position binds without mutating detached objects")
+            replacement:Invalidate()
+            next_glow:Invalidate()
+            current = nil
+            exec.view.phase = "round_settlement"
+            tick(0.2)
+            A(replacement.stops == 0 and next_glow.writes == 1, "destroyed cup and component require no restoration calls")
+
+            local next_glass, next_color = new_glass(0.63)
+            current = next_glass
+            set_view({dare = dare})
+            tick(0.2)
+            local last_glass, last_color = new_glass(0.54)
+            current = last_glass
+            exec.table_gen = exec.table_gen + 1
+            tick(0.2)
+            A(next_glass.stops == 0 and next_color.writes == 1 and last_glass.starts == 0,
+                "prior table view cannot mark a cup at the same position on the new table")
+            set_view({dare = dare})
+            ui:invalidate_directive_view()
+            tick(0.05)
+            A(last_glass.starts == 1 and not last_glass.bIsOpenedToPlayer, "current table owns its highlight")
+            last_glass.bIsOpenedToPlayer = true
+            exec.view.phase = "round_settlement"
+            ui:invalidate_directive_view()
+            tick(0.05)
+            A(last_glass.stops == 0 and last_color.SpriteColor.G == 0.54,
+                "native reveal survives removal of the mod tint")
+            exec.trace_glass = nil
+        end
         ui:on_directive_event({ type = "dare_resolved", actor = "goddess", summary = "反锁",
                                 data = { outcome = "forced", position = "center" } })
         tick(0.05)

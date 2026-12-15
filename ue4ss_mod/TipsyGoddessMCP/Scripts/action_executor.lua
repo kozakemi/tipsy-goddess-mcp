@@ -794,9 +794,7 @@ function action_executor:close_goddess_optional_window(release_player_turn)
         if self.ipc then
             self.ipc:mark_dirty()
         end
-        if self.ui then
-            self.ui._dir_view_at = -10.0
-        end
+        self:invalidate_directive_view()
     end
     if release_player_turn == true and self.pending_shuffle_release_fn ~= nil then
         local fn = self.pending_shuffle_release_fn
@@ -1955,10 +1953,8 @@ function action_executor:set_phase(new_phase, opts)
     if changed and self.ipc then
         self.ipc:mark_dirty()
     end
-    if changed and self.ui then
-        self.ui._dir_view_at = -10.0
-    end
     if changed then
+        self:invalidate_directive_view()
         self:record_timeline("phase_changed", {
             previous_decision = previous_decision, callback_result = new_phase,
         })
@@ -5848,9 +5844,17 @@ function action_executor:directive_legal(ctx, board, block)
 end
 
 --- Read-only view for ui_immersion (contract §7): the snapshot block plus what the table overlays need.
+function action_executor:invalidate_directive_view()
+    if self.ui and self.ui.invalidate_directive_view then
+        self.ui:invalidate_directive_view()
+    end
+end
+
 function action_executor:get_directives_view()
     local ctx, board = self:build_directive_ctx()
     local view = self.directives:snapshot_for_state(ctx)
+    view.table_gen = self.table_gen
+    view.native_discard_active = self.native_discard ~= nil
     -- Stage 1 visual polish: hide dare crimson glow on ui_immersion while shuffle animation is still moving cups
     view.phase = (self.shuffle_visuals_deferred == true) and "round_settlement" or ctx.phase
     view.hypnosis_tax = self.directives:_trick_tax(ctx)
@@ -6015,6 +6019,7 @@ end
 
 function action_executor:on_new_deal()
     self.table_gen = (self.table_gen or 1) + 1
+    self:invalidate_directive_view()
     self.prohibition_proposal_triggered_this_table = false
     self.buffered_goddess_glass = nil
     self.committed_goddess_glass = nil
@@ -6042,6 +6047,7 @@ function action_executor:on_match_ended(reason)
     self:cleanup_native_discard("match_ended:" .. tostring(reason))
     self.match_gen = (self.match_gen or 1) + 1
     self.table_gen = (self.table_gen or 1) + 1
+    self:invalidate_directive_view()
     self.rematch_schedule_gen = (self.rematch_schedule_gen or 0) + 1
     self.pure_battle_rematch_pending = false
     self.prohibition_proposal_triggered_this_table = false
@@ -8172,6 +8178,7 @@ function action_executor:execute_pure_battle_rematch(reason, opts)
     self:cleanup_native_discard("pure_battle_rematch")
     self.match_gen = (self.match_gen or 1) + 1
     self.table_gen = (self.table_gen or 1) + 1
+    self:invalidate_directive_view()
     self.endgame_stage_applied = true
     self.last_rematch_clock = os.clock()
     self.rematch_counter = self.rematch_counter + 1
@@ -9597,6 +9604,7 @@ end
 function action_executor:cleanup_native_discard(reason)
     local d = self.native_discard
     self.native_discard = nil
+    self:invalidate_directive_view()
     if d and (d.injected or d.before ~= nil) and is_valid(d.progress) and is_valid(d.asset) then
         local removed = remove_temp_skill_asset(d.progress, d.asset)
         if removed then
@@ -9625,6 +9633,7 @@ function action_executor:bind_native_discard(hand)
     cards[#cards + 1] = asset
     -- SyncHandCards can itself re-enter EnterDiscardMode.
     self.native_discard = { hand = hand, progress = progress, asset = asset, injected = false }
+    self:invalidate_directive_view()
     local ok_sync, err_sync = pcall(function()
         hand:SyncHandCards(cards)
         hand.DiscardSelection:Init(cards, required)
@@ -9681,6 +9690,7 @@ function action_executor:end_native_discard(hand)
     end
     self:log("[HandOverflow] Native discard complete: hypnosis=" .. tostring(retained) .. " total=" .. #held)
     self.native_discard = nil
+    self:invalidate_directive_view()
     self.ipc:mark_dirty()
 end
 

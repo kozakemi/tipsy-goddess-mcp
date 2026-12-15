@@ -1340,6 +1340,7 @@ function action_executor:set_phase(new_phase, opts)
         self.pending_shuffle_release_deadline = 0.0
     end
     if new_phase == "player_turn" or new_phase == "player_select_glass" then
+        self:restore_pure_battle_view()
         self.shuffle_anim_active = false
         self.shuffle_ability = nil
         self:flush_deferred_shuffle_visuals("phase_" .. tostring(new_phase))
@@ -2659,6 +2660,7 @@ function action_executor:install_blueprint_ability_hooks()
                 end
                 if vis then
                     -- v2.0 狂暴: the deal UI is up and has priced the rerolls -> drop the free one now
+                    self:restore_pure_battle_view()
                     self.drink_choice_ready = true
                     self:apply_rage_reroll(ability)
                     local mg = safe_find_first("BCS_MainGameSubsystem")
@@ -6796,6 +6798,25 @@ function action_executor:apply_pure_battle_endgame_stage(main_game, opts)
     return true
 end
 
+-- ForceEndSearch and the native Start can change the active camera after AbortAll.
+-- Wait until the new deal is interactive, then clear the transition once per rematch.
+function action_executor:restore_pure_battle_view()
+    if self.pending_view_match ~= self.match_gen or not self.ipc:is_pure_battle_mode() then return end
+    local pc = get_player_controller_safe()
+    if not is_valid(pc) then return end
+    local camera = safe_prop(pc, "PlayerCameraManager", nil)
+    if not is_valid(camera) then return end
+    self.pending_view_match = nil
+    local gs = safe_static_find("/Script/Engine.Default__GameplayStatics")
+    local read, enabled = safe_call(gs, "GetEnableWorldRendering", pc)
+    if read and enabled == false then
+        safe_call(gs, "SetEnableWorldRendering", pc, true)
+    end
+    local cleared = safe_call(camera, "StopCameraFade")
+    self:log(string.format("[PureBattle] Table view ready (world_rendering=%s, fade_stopped=%s)",
+        tostring(enabled), tostring(cleared)))
+end
+
 function action_executor:schedule_pure_battle_rematch(reason, override_delay_ms)
     if not self.ipc or not self.ipc:is_pure_battle_mode() then
         return false
@@ -6871,15 +6892,6 @@ function action_executor:execute_pure_battle_rematch(reason, opts)
     if is_valid(script_sub) then
         safe_call(script_sub, "AbortAll")
     end
-    -- Clear any lingering Title/SearchMode black camera fade left behind by AbortAll()
-    pcall(function()
-        local pc = safe_find_first("PlayerController")
-        local cam_mgr = is_valid(pc) and safe_prop(pc, "PlayerCameraManager", nil) or nil
-        if is_valid(cam_mgr) then
-            safe_call(cam_mgr, "StopCameraFade")
-            safe_call(cam_mgr, "SetManualCameraFade", 0.0, { R = 0.0, G = 0.0, B = 0.0, A = 1.0 }, false)
-        end
-    end)
     local search_sub = safe_find_first("BCS_SearchModeSubsystem")
     if is_valid(search_sub) then
         local ok_s, in_search = safe_call(search_sub, "IsInGamePhase")
@@ -7005,6 +7017,7 @@ function action_executor:execute_pure_battle_rematch(reason, opts)
 
     safe_call(main_game, "End")
     safe_call(main_game, "Reset")
+    self.pending_view_match = self.match_gen
     local ok_start = safe_call(main_game, "Start", false)
 
     -- 6b. Post-Start enforcement: Start(false) promotes PendingNextRoundSoulIDs -> ActiveRoundTotals

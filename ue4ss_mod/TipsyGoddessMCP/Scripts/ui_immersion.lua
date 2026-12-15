@@ -5921,6 +5921,8 @@ end
 function ui_immersion:on_directive_layer_lost()
     self:stop_choice_motion()
     self:sync_dare_glow(nil)
+    if self.chat_open and self.chat_mode == "deal" then self:close_chat_input() end
+    self._deal.shown_counter = nil
     self:mask_deal_description(nil)
     self:mask_deal_hand(false)
     self:detach_hypnosis_card()
@@ -6355,6 +6357,7 @@ end
 --- and releases mod-held locks strictly by original owner without touching native state.
 function ui_immersion:reset_for_scene_change(reason)
     self:log("Resetting UI state for scene change (" .. tostring(reason or "scene_change") .. ")")
+    self:invalidate_directive_view()
     if self._deferred_lock_releases then
         for tag, _ in pairs(self._deferred_lock_releases) do
             self._deferred_lock_releases[tag] = nil
@@ -6670,7 +6673,7 @@ function ui_immersion:on_directive_event(ev)
     end
     local etype = tostring(nn(ev.type) or "")
     local data = tbl(ev.data) or {}
-    self._dir_view_at = -10.0
+    self:invalidate_directive_view()
     if etype == "hypnosis_granted" then
         self._hyp_reward = data.source == "pity" and "保底抽到「催眠」" or "抽到「催眠」"
         return true
@@ -6695,6 +6698,7 @@ function ui_immersion:on_directive_event(ev)
     elseif etype == "deal_countered" or etype == "deal_offered" then
         return true -- the ledger already shows the offer and countdown
     elseif etype == "deal_accepted" or etype == "deal_rejected" or etype == "deal_expired" or etype == "deal_cancelled" then
+        if self.chat_open and self.chat_mode == "deal" then self:close_chat_input() end
         self._deal.stage = nil
         local accepted = etype == "deal_accepted"
         if accepted then
@@ -6709,6 +6713,7 @@ function ui_immersion:on_directive_event(ev)
         end
         self._deal.receipt = {
             deal_index = self._dir_view and self._dir_view.deal_index,
+            table_gen = self._dir_view and self._dir_view.table_gen,
             visible = true, stage = "receipt", title = accepted and "一言为定" or "这单作罢",
             text = text, price = accepted and ("− " .. tostring(data.price) .. " 币") or "0 币",
             status = accepted and "已结清" or "未扣款", until_time = os.clock() + 1.65,
@@ -7103,11 +7108,7 @@ end
 
 function ui_immersion:has_directive_enter_action()
     if self:is_directive_movie_active() then return true end
-    if self.chat_open then
-        return false
-    end
-    local strip = self:compute_deal_strip(self:get_directives_view(false))
-    return strip.controls == true
+    return not self.chat_open and deal_ui.counter_is_shown(self) == true
 end
 
 --- Enter outside the chat line handles the current overlay.
@@ -7124,8 +7125,7 @@ function ui_immersion:handle_directive_enter()
     if (now - (self._dir_last_enter or -10.0)) < 0.25 then
         return false
     end
-    local strip = self:compute_deal_strip(self:get_directives_view(true))
-    if strip.controls then
+    if deal_ui.counter_is_shown(self) then
         self._dir_last_enter = now
         return self:respond_deal_counter(true)
     end
@@ -7141,9 +7141,7 @@ function ui_immersion:handle_directive_escape()
         self:open_hypnosis_effect_panel(self:get_directives_view(true))
         return true
     end
-    local strip = self:compute_deal_strip(self:get_directives_view(true))
-    if strip.controls then
-        self:respond_deal_counter(false)
+    if self:respond_deal_counter(false) then
         return true
     end
     if self._dir_panel.open then
@@ -7269,7 +7267,10 @@ function ui_immersion:mask_deal_hand(hide)
 end
 
 function ui_immersion:on_directive_chat_closed(prev_mode)
-    if prev_mode == "deal" then self:mask_deal_hand(false) end
+    if prev_mode == "deal" then
+        self._deal.compose_table_gen = nil
+        self:mask_deal_hand(false)
+    end
     local submitted = self._dir_chat_submitted == true
     self._dir_chat_submitted = false
     if prev_mode == "deal" and not submitted and self._deal.stage == "compose" then
@@ -7290,7 +7291,7 @@ function ui_immersion:directive_chat_side_click(mx, my, now)
     }
     for i = 1, #buttons do
         local b = buttons[i]
-        if b ~= nil and b.vis ~= 1 and rect_has(modal.layout_rect(b, cw, ch), mx, my) then
+        if b ~= nil and b.vis == 0 and is_valid(b.hit or b.w) and rect_has(modal.layout_rect(b, cw, ch), mx, my) then
             self:on_directive_clicked(b.id)
             return true
         end
@@ -9085,6 +9086,7 @@ function ui_immersion:hide_directive_layer()
     self:stop_choice_motion()
     self:mask_deal_hand(false)
     self:mask_deal_description(nil)
+    self._deal.shown_counter = nil
     self:sync_dare_glow(nil)
     self:detach_hypnosis_card()
     self:detach_hand_check_card(false)
@@ -9230,7 +9232,13 @@ function ui_immersion:render_deal_bill(view, now)
     local show = st.visible and not self:is_any_page_open() and not self:is_any_modal_open()
         and not pure_battle_panel_open() and not self:is_game_menu_open()
         and not self._dir_panel.open and not self._dir_point
-        and not self:is_directive_movie_active() and (view.phase == "player_turn" or view.phase == "player_choose_drinks")
+        and not self:is_directive_movie_active() and not view.native_discard_active
+        and (view.phase == "player_turn" or view.phase == "player_choose_drinks")
+    local previous = self._deal.shown_counter
+    local counter = show and st.controls and st or nil
+    self._deal.counter_changed = counter ~= nil and
+        (previous == nil or previous.deal_id ~= counter.deal_id or previous.table_gen ~= counter.table_gen)
+    self._deal.shown_counter = counter
     local compose = show and st.stage == "compose"
     local is_no_peek = compose and (self._deal.kind == "no_peek" or view.can_buy_no_peek == true)
     if compose and not is_no_peek and self._deal.kind == "dare" and not view.can_buy_dare then
@@ -9373,7 +9381,6 @@ function ui_immersion:render_directive_layer(view, now)
         and not self:is_directive_movie_active() and not self:is_hand_check_open()
         and not self:is_any_page_open() and not self:is_any_modal_open()
         and not pure_battle_panel_open() and not self:is_game_menu_open()
-        and not (self.executor and self.executor.native_discard ~= nil)
     local anim = self._deal_entry_anim
     if show_deal_entry then
         if (not anim.shown) or anim.kind ~= de.kind then

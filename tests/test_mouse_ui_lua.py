@@ -173,14 +173,7 @@ function(ipc_dir)
         return tostring(k or "")
     end
     pc.IsInputKeyDown = function(_, k) return key_down[key_id(k)] == true end
-    pc.WasInputKeyJustPressed = function(_, k)
-        local id = key_id(k)
-        if key_just[id] == true then
-            key_just[id] = false
-            return true
-        end
-        return false
-    end
+    pc.WasInputKeyJustPressed = function(_, k) return key_just[key_id(k)] == true end
     binds.LEFT_MOUSE_BUTTON = function()
         key_just.LeftMouseButton = true
         key_down.LeftMouseButton = true
@@ -245,13 +238,17 @@ function(ipc_dir)
     end
 
     local exec = { view = nil, calls = {}, phase = nil, native_discard = nil }
-    exec.get_directives_view = function(selfx) return selfx.view end
+    exec.get_directives_view = function(selfx)
+        selfx.view.native_discard_active = selfx.native_discard ~= nil
+        return selfx.view
+    end
     exec.human_offer_deal = function(selfx, kind, price, text)
         selfx.calls[#selfx.calls + 1] = { name = "human_offer_deal", kind = kind, price = price, text = text }
         return { ok = true }
     end
-    exec.human_respond_deal_counter = function(selfx, accept)
-        selfx.calls[#selfx.calls + 1] = { name = "human_respond_deal_counter", accept = accept }
+    exec.human_respond_deal_counter = function(selfx, accept, deal_id)
+        selfx.calls[#selfx.calls + 1] = { name = "human_respond_deal_counter", accept = accept, deal_id = deal_id }
+        selfx.view.pending_deal = nil
         return { ok = true }
     end
     exec.human_play_hypnosis = function(selfx, opts)
@@ -297,6 +294,7 @@ function(ipc_dir)
             t = t + 0.05
             ui:tick_game_thread()
             key_down.LeftMouseButton = false
+            key_just.LeftMouseButton = false
         until t >= (seconds or 0.05)
     end
 
@@ -553,9 +551,14 @@ def test_deal_compose_mouse_buttons_dialogue_dare_price_cancel_and_counter():
                 h.click_at(1240, 854) -- 算了
                 assert(#exec.calls == 2 and exec.calls[2].name == "human_respond_deal_counter" and exec.calls[2].accept == false,
                     "clicking 算了 declines counter")
+                h.set_view({
+                    pending_deal = { deal_id = "d2", kind = "dialogue", price = 100, counter_price = 140,
+                                     state = "awaiting_player", deadline_at = os.time() + 15, deal_index = 1 },
+                })
                 h.tick(0.3)
                 h.click_at(1038, 854) -- 成交
-                assert(#exec.calls == 3 and exec.calls[3].name == "human_respond_deal_counter" and exec.calls[3].accept == true,
+                assert(#exec.calls == 3 and exec.calls[3].name == "human_respond_deal_counter"
+                    and exec.calls[3].accept and exec.calls[3].deal_id == "d2",
                     "clicking 成交 accepts counter")
                 return "ok"
             end

@@ -1,5 +1,7 @@
 -- Bar-deal input and derived bill state. The immersion layer owns UMG widgets and
 -- shared chat focus, while the executor validates and settles each intent.
+local is_valid = require("state_reader").is_valid
+
 return function(deps)
     local deal = {}
     local num, tbl, nn = deps.num, deps.tbl, deps.nn
@@ -13,6 +15,24 @@ return function(deps)
     end
 
     local DIR_DEAL_KIND_CN = { dialogue = "买她一句台词", dare = "逼她推一杯", no_peek = "这回合，不许偷看。" }
+
+    local function bill_phase(view)
+        return view.phase == "player_turn" or view.phase == "player_choose_drinks"
+    end
+
+    local function input_blocked(self)
+        return self:is_hand_check_open() or self:is_any_page_open() or self:is_any_modal_open()
+            or self:is_game_menu_open() or self:is_directive_movie_active()
+            or self._dir_panel.open or self._dir_point ~= nil or self._dir_roll ~= nil
+            or self.ipc:is_seat_mcp_active("player")
+    end
+
+    local function compose_is_current(self, view)
+        local phase = self._deal.kind == "no_peek" and "player_choose_drinks" or "player_turn"
+        return view and view.enabled and view.phase == phase and not view.native_discard_active
+            and view.table_gen == self._deal.compose_table_gen and tbl(view.pending_deal) == nil
+            and not self.ipc:is_seat_mcp_active("player")
+    end
 
     function deal:dir_min_price()
         local deal = self:dir_cfg().deal
@@ -41,7 +61,7 @@ return function(deps)
         if not deal_cfg or not deal_cfg.enabled then
             return { visible = false }
         end
-        if view.deal_enabled == false
+        if view.deal_enabled == false or view.native_discard_active
             or (self.ipc and self.ipc:is_seat_mcp_active("player"))
             or tbl(view.pending_deal) ~= nil then
             return { visible = false }
@@ -106,9 +126,10 @@ return function(deps)
             local seconds = math.max(0, math.ceil(pd.deadline_at - self:directives_clock()))
             return {
                 visible = true, stage = counter and "counter" or "waiting", deal_id = pd.deal_id,
+                table_gen = view.table_gen,
                 title = counter and "梵的还价" or "吧台酒账", text = utf8_truncate_units(line, 28, "…"),
                 price = price, clock = string.format("%d 秒", seconds),
-                controls = counter and not spectator,
+                controls = counter and seconds > 0 and not spectator and bill_phase(view) and not view.native_discard_active,
                 status = counter and "等你点头" or "等她开口",
             }
         end
@@ -121,25 +142,16 @@ return function(deps)
                 text = self:deal_compose_text(), status = DIR_DEAL_KIND_CN[self._deal.kind] }
         end
         local receipt = self._deal.receipt
-        if receipt and os.clock() < receipt.until_time and receipt.deal_index == view.deal_index then return receipt end
+        if receipt and os.clock() < receipt.until_time and receipt.deal_index == view.deal_index
+            and receipt.table_gen == view.table_gen then return receipt end
         return { visible = false }
     end
 
     --- Hotkey B / 交易 button: opens the compose line (台词 or 推杯 · 价格 · 文本).
     function deal:open_deal_bar()
-        if self:is_hand_check_open() then return false end
-        if (self.ipc and self.ipc:is_seat_mcp_active("player")) or self:is_directive_movie_active() then return false end
-        if self.chat_open or self:is_any_page_open() or self:is_any_modal_open() then
-            return false
-        end
-        -- Keep the choice panel and glass targeting exclusive with deal input.
-        if self._dir_panel.open or self._dir_point ~= nil or self._dir_roll ~= nil then
-            return false
-        end
+        if self.chat_open or input_blocked(self) then return false end
         local view = self:get_directives_view(true)
-        if type(view) ~= "table" or view.enabled == false then
-            return false
-        end
+        if not view or not view.enabled or view.native_discard_active then return false end
         if tbl(view.pending_deal) ~= nil then
             self:show_system_toast("上一笔还没谈完", "info")
             return false
@@ -161,6 +173,7 @@ return function(deps)
         end
         self._deal.receipt = nil
         self._deal.stage = "compose"
+        self._deal.compose_table_gen = view.table_gen
         if view.can_buy_no_peek then
             self._deal.kind = "no_peek"
         elseif not view.can_buy_dare or self._deal.kind ~= "dare" then
@@ -169,7 +182,7 @@ return function(deps)
         self._deal.price = self._deal.price or self:dir_default_price()
         self._dir_chat_submitted = false
         if not self:open_chat_input({ mode = "deal" }) then
-            self._deal.stage = nil
+            self._deal.stage, self._deal.compose_table_gen = nil, nil
             return false
         end
         -- Consume any concurrent mouse edge so B key and mouse click each trigger strictly once.
@@ -246,6 +259,11 @@ return function(deps)
     end
 
     function deal:submit_deal_compose(msg)
+        if not self.chat_open or self.chat_mode ~= "deal" or not self:is_deal_composing() then return false end
+        if not compose_is_current(self, self:get_directives_view(true)) or input_blocked(self) then
+            self:close_chat_input()
+            return false
+        end
         local price, text = self:parse_deal_input(msg or "")
         local minp = self:dir_min_price()
         if price ~= nil then
@@ -290,10 +308,28 @@ return function(deps)
         return false
     end
 
-    --- 还价条 Enter (accept=true) / Esc (accept=false).
+    function deal.counter_is_shown(self)
+        local dl = self._dl
+        if not self._deal.shown_counter or not dl or not is_valid(dl.host) or not is_valid(dl.canvas) then
+            return false
+        end
+        local yes, no = dl.e.deal_yes, dl.e.deal_no
+        return yes and no and yes.vis == 0 and no.vis == 0 and is_valid(yes.hit or yes.w) and is_valid(no.hit or no.w)
+    end
+
+    --- Answer the displayed counter after verifying that it still owns this table.
     function deal:respond_deal_counter(accept)
-        local res = self:call_executor("human_respond_deal_counter", accept == true)
+        if self.chat_open or not deal.counter_is_shown(self) or input_blocked(self) then return false end
+        local displayed = self._deal.shown_counter
+        local current = self:compute_deal_strip(self:get_directives_view(true))
+        if not current.controls or current.deal_id ~= displayed.deal_id or current.table_gen ~= displayed.table_gen then
+            return false
+        end
+        self._dir_last_fire = os.clock()
+        self._dir_os_consumed = self._os_lmb_down_at
+        local res = self:call_executor("human_respond_deal_counter", accept == true, current.deal_id)
         if res.ok == true then
+            self._deal.shown_counter = nil
             self:log("Deal counter answered: " .. tostring(accept == true))
             return true
         end
@@ -304,8 +340,7 @@ return function(deps)
     end
 
     function deal.refresh(self, view)
-        local compose_phase = self._deal.kind == "no_peek" and "player_choose_drinks" or "player_turn"
-        if view.phase ~= compose_phase and self:is_deal_composing() then
+        if self:is_deal_composing() and not compose_is_current(self, view) then
             self:close_chat_input()
         end
         self._dir_deal_entry = self:compute_deal_entry_state(view)
@@ -323,6 +358,8 @@ return function(deps)
         if id == "deal_btn" then
             return self:open_deal_bar()
         elseif id == "deal_yes" or id == "deal_no" then
+            -- Clicks collected before a new counter was painted belong to the previous view.
+            if self._deal.counter_changed then return false end
             return self:respond_deal_counter(id == "deal_yes")
         elseif id == "deal_minus50" then
             self:adjust_deal_price(-50)

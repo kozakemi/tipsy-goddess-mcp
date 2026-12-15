@@ -254,14 +254,7 @@ function()
             return tostring(k or "")
         end
         pc.IsInputKeyDown = function(_, k) return key_down[key_id(k)] == true end
-        pc.WasInputKeyJustPressed = function(_, k)
-            local id = key_id(k)
-            if key_just[id] == true then
-                key_just[id] = false
-                return true
-            end
-            return false
-        end
+        pc.WasInputKeyJustPressed = function(_, k) return key_just[key_id(k)] == true end
         local locks = { acquired = 0, released = 0 }
         local lock_sub = {
             IsValid = function() return true end,
@@ -307,9 +300,10 @@ function()
             selfx.calls[#selfx.calls + 1] = { name = "human_offer_deal", kind = kind, price = price, text = text }
             return { ok = true }
         end
-        exec.human_respond_deal_counter = function(selfx, accept)
+        exec.human_respond_deal_counter = function(selfx, accept, deal_id)
             selfx.respond_calls = selfx.respond_calls + 1
-            selfx.calls[#selfx.calls + 1] = { name = "human_respond_deal_counter", accept = accept }
+            selfx.calls[#selfx.calls + 1] = { name = "human_respond_deal_counter", accept = accept, deal_id = deal_id }
+            selfx.view.pending_deal = nil
             return { ok = true }
         end
 
@@ -378,9 +372,10 @@ function()
             repeat
                 fake_now = fake_now + 0.05
                 t = t + 0.05
-                ui:tick_game_thread()
                 hk:tick_game_thread()
+                ui:tick_game_thread()
                 key_down.LeftMouseButton = false
+                key_just.LeftMouseButton = false
             until t >= (seconds or 0.05)
         end
         local function A(cond, msg)
@@ -963,39 +958,90 @@ function()
         tick(0.05)
         tick(0.3)
 
-        -- The counter is usable by mouse as well as with Enter / Esc.
-        set_view({ pending_deal = { deal_id = "deal_1", kind = "dialogue", price = 100, counter_price = 150,
-                                    state = "awaiting_player", deadline_at = os.time() + 14, deal_index = 3 } })
-        tick(0.2)
-        A(ui._dir_strip.visible == true and ui._dir_strip.stage == "counter", "counter strip stage")
-        A(ui._dir_strip.price == "100 币   →   150 币" and ui._dir_strip.clock == "14 秒" and ui._dl.e.deal_yes.vis == 0,
-            "counter strip copy, got: " .. tostring(ui._dir_strip.text))
-        binds.RETURN()
-        tick(0.05)
-        A(exec.respond_calls == 1 and last_call().accept == true, "Enter accepts the counter")
-        tick(0.3)
+        do
+            local function counter(id)
+                return { deal_id = id, kind = "dialogue", price = 100, counter_price = 150,
+                    state = "awaiting_player", deadline_at = os.time() + 14, deal_index = 3 }
+            end
+            set_view({pending_deal = counter("deal_1")})
+            tick(0.2)
+            A(ui._dir_strip.visible == true and ui._dir_strip.stage == "counter", "counter strip stage")
+            A(ui._dir_strip.price == "100 币   →   150 币" and ui._dir_strip.clock == "14 秒" and ui._dl.e.deal_yes.vis == 0,
+                "counter strip copy, got: " .. tostring(ui._dir_strip.text))
+            mouse.vx, mouse.vy = 1038, 846
+            binds.LEFT_MOUSE_BUTTON()
+            binds.RETURN()
+            tick(0.05)
+            A(exec.respond_calls == 1 and last_call().accept and last_call().deal_id == "deal_1",
+                "simultaneous Enter and mouse submit one intent for the visible counter")
+            tick(0.3)
 
-        set_view({ pending_deal = { deal_id = "deal_1", kind = "dialogue", price = 100, counter_price = 150,
-                                    state = "awaiting_player", deadline_at = os.time() + 14, deal_index = 3 } })
-        tick(0.2)
-        binds.ESCAPE()
-        tick(0.05)
-        A(exec.respond_calls == 2 and last_call().accept == false, "Esc declines the counter")
-        tick(0.3)
+            set_view({pending_deal = counter("deal_2")})
+            tick(0.2)
+            binds.ESCAPE()
+            tick(0.05)
+            A(exec.respond_calls == 2 and last_call().accept == false and last_call().deal_id == "deal_2",
+                "Esc declines the counter by identity")
+            tick(0.3)
 
-        tick(0.35)
-        mouse.vx, mouse.vy = 1038.0, 846.0
-        binds.LEFT_MOUSE_BUTTON()
-        tick(0.05)
-        A(exec.respond_calls == 3 and last_call().accept, "click accepts the visible counter")
-        mouse.vx, mouse.vy = 0, 0
-        -- A spectator can see both prices and the request but cannot answer for the AI.
-        ipc_client.seat_leases.player.effective_mcp = true
-        exec.view.pending_deal.text = "这回我怕你了。"
-        tick(0.2)
-        A(ui._dl.e.strip.text == "这回我怕你了。" and ui._dl.e.deal_yes.vis == 1
-            and not ui:has_directive_enter_action() and ui._dl.e.deal_btn.vis == 1, "spectator bill is passive")
-        ipc_client.seat_leases.player.effective_mcp = false
+            set_view({pending_deal = counter("prior")})
+            tick(0.2)
+            exec.table_gen = exec.table_gen + 1
+            set_view({pending_deal = counter("current")})
+            ui:invalidate_directive_view()
+            binds.LEFT_MOUSE_BUTTON()
+            binds.RETURN()
+            tick(0.05)
+            A(exec.respond_calls == 2 and ui._dl.e.deal_yes.vis == 0,
+                "the previous bill's input is discarded while the replacement bill is drawn")
+            tick(0.3)
+            binds.LEFT_MOUSE_BUTTON()
+            tick(0.05)
+            A(exec.respond_calls == 3 and last_call().accept and last_call().deal_id == "current",
+                "a fresh click accepts the visible counter")
+
+            set_view({pending_deal = counter("timed")})
+            tick(0.3)
+            exec.view.pending_deal.deadline_at = os.time()
+            binds.RETURN()
+            tick(0.05)
+            A(exec.respond_calls == 3 and ui._dl.e.deal_yes.vis == 1 and ui._dir_strip.clock == "0 秒",
+                "a counter becomes ineligible at its deadline even before the timeout event arrives")
+            set_view({deals_this_deal = 1})
+            ui:on_directive_event({type = "deal_expired", data = {deal_id = "timed"}})
+            tick(0.15)
+            A(ui._dir_strip.stage == "receipt" and ui._dl.e.bill_price.text == "0 币",
+                "timeout displays the unpaid receipt")
+
+            set_view({pending_deal = counter("discard")})
+            tick(0.3)
+            exec.view.native_discard_active = true
+            ui:invalidate_directive_view()
+            binds.RETURN()
+            binds.ESCAPE()
+            binds.B()
+            tick(0.05)
+            A(exec.respond_calls == 3 and not ui.chat_open and ui._dl.e.bill_blocker.vis == 1,
+                "discard owns Enter, Esc and the mouse while native hand input is required")
+
+            set_view({pending_deal = counter("lost_layer")})
+            tick(0.3)
+            ui._dl.host:Invalidate()
+            binds.RETURN()
+            tick(0.05)
+            A(exec.respond_calls == 3, "the lost directive layer cannot answer a counter")
+
+            -- A spectator can see both prices and the request but cannot answer for the AI.
+            ipc_client.seat_leases.player.effective_mcp = true
+            local spectator = counter("spectator")
+            spectator.text = "这回我怕你了。"
+            set_view({pending_deal = spectator})
+            tick(0.2)
+            A(ui._dl.e.strip.text == "这回我怕你了。" and ui._dl.e.deal_yes.vis == 1
+                and not ui:has_directive_enter_action() and ui._dl.e.deal_btn.vis == 1, "spectator bill is passive")
+            ipc_client.seat_leases.player.effective_mcp = false
+            mouse.vx, mouse.vy = 0, 0
+        end
         set_view({deals_this_deal = 1})
         ui:on_directive_event({ type = "deal_rejected", actor = "goddess", data = {} })
         tick(0.2)
@@ -1011,7 +1057,16 @@ function()
         tick(1.8)
         A(not ui._dir_strip.visible and ui._dl.e.deal_btn.vis == 1, "bill closes and spent offer stays hidden")
         set_view({})
-        tick(0.2)
+        tick(0.3)
+
+        A(ui:open_deal_bar() and ui._locks.chat, "compose holds the chat input lock")
+        ui.chat_input.text = "这单来自上一桌"
+        exec.table_gen = exec.table_gen + 1
+        set_view({})
+        ui:invalidate_directive_view()
+        ui:handle_chat_commit(ui.chat_input.text, 1)
+        A(exec.offer_calls == 2 and not ui.chat_open and not ui._locks.chat,
+            "compose from an earlier table cannot submit or retain the input lock after dealing again")
 
         -- deal copy audit across the compose pipeline
         ui._deal.stage = "compose"

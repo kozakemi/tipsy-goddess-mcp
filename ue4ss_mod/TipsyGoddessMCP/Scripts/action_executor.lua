@@ -7102,8 +7102,8 @@ function action_executor:human_offer_deal(deal_kind, price, text)
     return self:do_offer_deal(deal_kind, price, text)
 end
 
-function action_executor:human_respond_deal_counter(accept)
-    return self:do_respond_deal_counter(nil, accept)
+function action_executor:human_respond_deal_counter(accept, deal_id)
+    return self:do_respond_deal_counter(deal_id, accept)
 end
 
 --- Debug (config.directives.hypnosis.debug_grant_hotkey): one card through the same grant path as a

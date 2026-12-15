@@ -874,6 +874,9 @@ function D:hypnosis_playable(ctx)
         return false, "请先选择催眠效果", chance, NP
     end
     if ctx.phase ~= "player_turn" or ctx.hypnosis_hand_phase == false then
+        if ctx.phase == "goddess_shuffle_window" then
+            return false, "梵正在注视酒杯，请稍候", chance, NP
+        end
         return false, "非出牌阶段，只能在你的出牌阶段打出", chance, NP
     end
     if self.casts_this_deal >= (as_int(hc.max_casts_per_deal) or 1) then

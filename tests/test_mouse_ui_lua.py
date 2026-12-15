@@ -156,12 +156,35 @@ function(ipc_dir)
         return mk_widget(cls.path)
     end
 
+    local reg_keybind_calls = 0
     local binds = {}
     _G.Key = setmetatable({}, { __index = function(_, k) return k end })
-    _G.RegisterKeyBind = function(code, cb) binds[code] = cb end
+    _G.RegisterKeyBind = function() reg_keybind_calls = reg_keybind_calls + 1 end
 
     local pc = mk_widget("pc")
     pc.bShowMouseCursor = true
+    local key_down, key_just = {}, {}
+    local function key_id(k)
+        if type(k) == "table" then
+            local kn = k.KeyName
+            if type(kn) == "table" and kn.ToString then return kn:ToString() end
+            return tostring(kn or "")
+        end
+        return tostring(k or "")
+    end
+    pc.IsInputKeyDown = function(_, k) return key_down[key_id(k)] == true end
+    pc.WasInputKeyJustPressed = function(_, k)
+        local id = key_id(k)
+        if key_just[id] == true then
+            key_just[id] = false
+            return true
+        end
+        return false
+    end
+    binds.LEFT_MOUSE_BUTTON = function()
+        key_just.LeftMouseButton = true
+        key_down.LeftMouseButton = true
+    end
     local env = {
         in_match = false,
         in_search = false,
@@ -273,16 +296,17 @@ function(ipc_dir)
             fake_now = fake_now + 0.05
             t = t + 0.05
             ui:tick_game_thread()
+            key_down.LeftMouseButton = false
         until t >= (seconds or 0.05)
     end
 
     local function click_at(x, y)
         mouse.vx, mouse.vy = x, y
         tick(0.05)
-        if binds.LEFT_MOUSE_BUTTON then
-            binds.LEFT_MOUSE_BUTTON()
-        end
+        key_just.LeftMouseButton = true
+        key_down.LeftMouseButton = true
         tick(0.05)
+        assert(reg_keybind_calls == 0, "ui_immersion must never call off-GameThread RegisterKeyBind")
     end
 
     return {

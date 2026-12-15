@@ -235,12 +235,30 @@ function()
             return mk_widget(cls.path)
         end
 
-        local binds = {}
+        local reg_keybind_calls = 0
         _G.Key = setmetatable({}, { __index = function(_, k) return k end })
-        _G.RegisterKeyBind = function(code, cb) binds[code] = cb end
+        _G.RegisterKeyBind = function() reg_keybind_calls = reg_keybind_calls + 1 end
 
         local pc = mk_widget("pc")
         pc.bShowMouseCursor = false
+        local key_down, key_just = {}, {}
+        local function key_id(k)
+            if type(k) == "table" then
+                local kn = k.KeyName
+                if type(kn) == "table" and kn.ToString then return kn:ToString() end
+                return tostring(kn or "")
+            end
+            return tostring(k or "")
+        end
+        pc.IsInputKeyDown = function(_, k) return key_down[key_id(k)] == true end
+        pc.WasInputKeyJustPressed = function(_, k)
+            local id = key_id(k)
+            if key_just[id] == true then
+                key_just[id] = false
+                return true
+            end
+            return false
+        end
         local locks = { acquired = 0, released = 0 }
         local lock_sub = {
             IsValid = function() return true end,
@@ -313,9 +331,44 @@ function()
         local hk = hotkeys_mod.new(config, ipc_client, ui, exec) -- attach_executor happens here
         hk:install()
 
-        assert(binds.H ~= nil and binds.B ~= nil and binds.RETURN ~= nil and binds.ESCAPE ~= nil
-            and binds.T ~= nil and binds.F5 ~= nil and binds.F7 ~= nil,
-            "H / B / Enter / Esc / T / F5 / F7 must all be bound (existing hotkeys intact)")
+        assert(reg_keybind_calls == 0, "hotkeys/ui must NEVER call off-GameThread RegisterKeyBind")
+        local function has_hk(inst, ue_name)
+            for _, b in ipairs(inst.bindings or {}) do
+                if b.ue_key_name == ue_name then return true end
+            end
+            return false
+        end
+        assert(has_hk(hk, "H") and has_hk(hk, "B") and has_hk(hk, "Enter") and has_hk(hk, "Escape")
+            and has_hk(hk, "T") and has_hk(hk, "F5") and has_hk(hk, "F7"),
+            "H / B / Enter / Esc / T / F5 / F7 must all be bound on GameThread (existing hotkeys intact)")
+
+        -- GameThread input simulator matching the old binds.* helpers without off-GameThread RegisterKeyBind
+        local KEY_ALIAS = {
+            ESCAPE = "Escape", RETURN = "Enter", LEFT_MOUSE_BUTTON = "LeftMouseButton",
+        }
+        local function make_binds(inst)
+            return setmetatable({}, {
+                __index = function(_, k)
+                    local ue = KEY_ALIAS[k] or k
+                    if ue == "LeftMouseButton" then
+                        return function()
+                            key_just.LeftMouseButton = true
+                            key_down.LeftMouseButton = true
+                        end
+                    end
+                    if not has_hk(inst, ue) then return nil end
+                    return function()
+                        key_just[ue] = true
+                        key_down[ue] = true
+                        inst:tick_game_thread()
+                        key_down[ue] = false
+                        key_just[ue] = false
+                        inst:tick_game_thread()
+                    end
+                end,
+            })
+        end
+        local binds = make_binds(hk)
 
         local function tick(seconds)
             local t = 0
@@ -323,6 +376,8 @@ function()
                 fake_now = fake_now + 0.05
                 t = t + 0.05
                 ui:tick_game_thread()
+                hk:tick_game_thread()
+                key_down.LeftMouseButton = false
             until t >= (seconds or 0.05)
         end
         local function A(cond, msg)
@@ -415,7 +470,10 @@ function()
             for _, item in ipairs(items) do
                 local c = mk_widget("skillcard")
                 c.SkillData, c.Image = item, mk_widget("image")
-                c.Image.SetColorAndOpacity = function(img, v) img.tint = v.R end
+                c.Image.SetColorAndOpacity = function(img, v)
+                    img.tint = v.R
+                    img.ColorAndOpacity = { R = v.R, G = v.G, B = v.B, A = v.A }
+                end
                 c.IsBeingNavigated = function(card) return card.navigated == true end
                 page.children[#page.children+1] = c
             end
@@ -467,6 +525,32 @@ function()
             and tip.text:find("交谈", 1, true) and tip.text:find("每桌限一次", 1, true),
             "hover explains cost and effects even when the native widget is unavailable")
         A(exec.play_calls == 1, "native cards, old widgets and focus do not cast hypnosis")
+        -- Regression (Bug #1B): if native BP resets card.Image.ColorAndOpacity back to 0.2 while playable,
+        -- tick_hypnosis_hand heals it back to 1.0 immediately on the next tick.
+        current.Image.ColorAndOpacity = { R = 0.2, G = 0.2, B = 0.2, A = 1 }
+        current.Image.tint = 0.2
+        tick(0.05)
+        A(current.Image.tint == 1, "native BP tint drift must heal back to 1.0 when hypnosis is playable")
+        -- Regression (Bug #1A): while SelectTrickCard hand is already shown during goddess_shuffle_window
+        -- (hypnosis_hand_phase=false), hovering the hypnosis card MUST STILL hide the blank native
+        -- WB_CommonDialogue and display our full hypnosis preview with the wait reason, then brighten
+        -- back to 1.0 as soon as player_turn starts.
+        local native_dlg = mk_widget("WB_CommonDialogue")
+        native_dlg.RenderOpacity = 1.0
+        hand.WB_CommonDialogue = native_dlg
+        local sw_view = held_card(false, "梵正在注视酒杯，请稍候")
+        sw_view.phase = "goddess_shuffle_window"
+        sw_view.hypnosis_hand_phase = false
+        set_view(sw_view)
+        tick(0.15)
+        A(current.Image.tint == 0.2, "card is dimmed during goddess_shuffle_window")
+        A(native_dlg.opacity == 0, "blank native WB_CommonDialogue must be hidden during goddess_shuffle_window hover")
+        A(tip.vis == 3 and tip.text:find("催眠", 1, true) and tip.text:find("梵正在注视酒杯", 1, true),
+            "hover during goddess_shuffle_window shows full hypnosis preview, got: " .. tostring(tip.text))
+        set_view(held_card(true, nil))
+        tick(0.15)
+        A(current.Image.tint == 1, "card immediately brightens back to 1.0 once player_turn begins")
+        hand.WB_CommonDialogue = nil
         press(current)
         A(exec.play_calls == 2, "native press plays once")
         set_view({})
@@ -1175,11 +1259,10 @@ function()
 
         -- N. hotkey config: false disables a directive hotkey (and keeps the others)
         -- ==================================================================
-        local binds2 = {}
-        _G.RegisterKeyBind = function(code, cb) binds2[code] = cb end
         config.directives.hotkeys.hypnosis = false
         local hk2 = hotkeys_mod.new(config, ipc_client, ui, nil)
         hk2:install()
+        local binds2 = make_binds(hk2)
         A(binds2.H == nil, "hotkeys.hypnosis=false must disable H")
         A(binds2.B ~= nil and binds2.RETURN ~= nil and binds2.ESCAPE ~= nil, "B / Enter / Esc stay bound")
         config.directives.hotkeys.hypnosis = "H"
@@ -1192,13 +1275,14 @@ function()
             grants[#grants + 1] = true
             return true, nil
         end
-        local binds3 = {}
-        _G.RegisterKeyBind = function(code, cb) binds3[code] = cb end
         local hk3 = hotkeys_mod.new(config, ipc_client, ui, exec)
         hk3:install()
+        local binds3 = make_binds(hk3)
         A(binds3.F11 ~= nil, "debug_grant_hotkey binds its key")
         binds3.F11()
         A(#grants == 1, "the debug hotkey calls executor:debug_grant_hypnosis")
+        A(reg_keybind_calls == 0, "zero RegisterKeyBind calls across all hotkey instances")
+        config.directives.hotkeys.debug_grant_hotkey = nil
         config.directives.hypnosis.debug_grant_hotkey = nil
 
         -- ==================================================================
@@ -1584,7 +1668,10 @@ function()
                 local c = mk_widget("WB_MainGame_SkillCard_C", true)
                 c.SkillData = skill_data
                 c.Image = mk_widget("image")
-                c.Image.SetColorAndOpacity = function(img, v) img.tint = v.R end
+                c.Image.SetColorAndOpacity = function(img, v)
+                    img.tint = v.R
+                    img.ColorAndOpacity = { R = v.R, G = v.G, B = v.B, A = v.A }
+                end
                 c.Image.SetBrushFromTexture = function(img, tex) img._tex = tex end
                 c["Change SkillData"] = function(selfc, data) selfc.SkillData = data end
                 c.IsBeingNavigated = function(selfc) return selfc.navigated == true end

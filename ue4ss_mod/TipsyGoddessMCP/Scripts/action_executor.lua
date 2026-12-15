@@ -784,6 +784,9 @@ function action_executor:close_goddess_optional_window(release_player_turn)
         if self.ipc then
             self.ipc:mark_dirty()
         end
+        if self.ui then
+            self.ui._dir_view_at = -10.0
+        end
     end
     if release_player_turn == true and self.pending_shuffle_release_fn ~= nil then
         local fn = self.pending_shuffle_release_fn
@@ -1940,6 +1943,9 @@ function action_executor:set_phase(new_phase, opts)
 
     if changed and self.ipc then
         self.ipc:mark_dirty()
+    end
+    if changed and self.ui then
+        self.ui._dir_view_at = -10.0
     end
     if changed then
         self:record_timeline("phase_changed", { callback_result = tostring(new_phase) })

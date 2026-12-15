@@ -1873,17 +1873,30 @@ end
 -- rising edge, debounce). Used by the Title options and the Esc game-menu entry.
 -- ============================================================================
 
-function ui_immersion:get_lmb_active()
+function ui_immersion:get_lmb_state()
     local pc = self:get_cached_pc()
     if not is_valid(pc) then
-        return false
+        return false, false
     end
     if self._lmb_key == nil then
         self._lmb_key = { KeyName = make_fname("LeftMouseButton") }
     end
     local ok_d, is_down = safe_call(pc, "IsInputKeyDown", self._lmb_key)
     local ok_j, just_pressed = safe_call(pc, "WasInputKeyJustPressed", self._lmb_key)
-    return (ok_d and is_down == true) or (ok_j and just_pressed == true)
+    local down = (ok_d and is_down == true) or (ok_j and just_pressed == true)
+    local just = (ok_j and just_pressed == true)
+    return down, just
+end
+
+function ui_immersion:get_lmb_active()
+    local down = self:get_lmb_state()
+    return down
+end
+
+function ui_immersion:poll_lmb_edge(prev_down)
+    local down, just = self:get_lmb_state()
+    local edge = just or (down and not prev_down)
+    return down, edge
 end
 
 --- Poll one button; returns true on a debounced rising edge. state = { was_pressed, last_click }.
@@ -3058,31 +3071,20 @@ local function rect_has(r, x, y)
 end
 
 -- ============================================================================
--- Robust page click detection
+-- Robust page click detection (100% GameThread — zero RegisterKeyBind!)
 --   hovered = layout rect hit (GetMousePositionOnViewport) OR UWidget:IsHovered OR FGeometry rect hit
 --             (GetMousePositionOnPlatform vs GetCachedGeometry + SlateBlueprintLibrary, only if non-zero)
---   click   = IsPressed rising edge OR ((OS LMB press within OS_CLICK_WINDOW_S | PC LMB rising edge) AND hovered)
--- The OS LMB signal is a UE4SS RegisterKeyBind (independent of the game's input mode; the callback only stores
--- a timestamp). Every LMB press while a page is open logs ONE throttled [PageClick] diagnostics line.
+--   click   = IsPressed rising edge OR (GameThread PC LMB edge AND hovered)
+-- Never register UE4SS RegisterKeyBind(LEFT_MOUSE_BUTTON): in RE-UE4SS v4.0.0, RegisterKeyBind executes
+-- its Lua callback on the UE4SS Event Loop thread directly in the mod's shared lua_State concurrently
+-- with GameThread LoopInGameThreadWithDelay / RegisterHook ticks, corrupting Lua VM stack/tables.
+-- Every LMB press while a page is open logs ONE throttled [PageClick] diagnostics line.
 -- ============================================================================
 
 function ui_immersion:ensure_os_mouse_bind()
-    if self._os_mouse_bound or type(RegisterKeyBind) ~= "function" or type(Key) ~= "table" then
-        return self._os_mouse_bound == true
-    end
-    local code = Key.LEFT_MOUSE_BUTTON
-    if code == nil then
-        return false
-    end
-    local ok = pcall(function()
-        RegisterKeyBind(code, function()
-            -- Off the game thread: record only
-            self._os_lmb_down_at = os.clock()
-        end)
-    end)
-    self._os_mouse_bound = ok
-    self:log("OS LMB key bind for settings pages: " .. (ok and "registered" or "FAILED"))
-    return ok
+    -- Intentionally GameThread-only: do NOT call RegisterKeyBind(LEFT_MOUSE_BUTTON) off the game thread.
+    self._os_mouse_bound = true
+    return true
 end
 
 function ui_immersion:get_wll()
@@ -3181,9 +3183,8 @@ function ui_immersion:poll_page(page, now, on_click)
     if not self._os_mouse_bound then
         self:ensure_os_mouse_bind()
     end
-    -- LMB signals
-    local pc_down = self:get_lmb_active()
-    local pc_edge = pc_down and not page._pc_lmb_prev
+    -- LMB signals (100% GameThread via APlayerController; optional _os_lmb_down_at kept for offline tests)
+    local pc_down, pc_edge = self:poll_lmb_edge(page._pc_lmb_prev == true)
     page._pc_lmb_prev = pc_down
     local os_edge = false
     local os_at = self._os_lmb_down_at
@@ -4139,8 +4140,7 @@ function ui_immersion:tick_game_thread()
         if os_click then
             self._chat_lmb_at = lmb_at
         end
-        local pc_down = self:get_lmb_active()
-        local pc_click = pc_down and not self._chat_pc_lmb_prev
+        local pc_down, pc_click = self:poll_lmb_edge(self._chat_pc_lmb_prev == true)
         self._chat_pc_lmb_prev = pc_down
         if (os_click or pc_click) and elapsed >= 0.12 and (now - (self._chat_last_click_at or -10.0)) >= 0.08 then
             self._chat_last_click_at = now
@@ -4507,8 +4507,7 @@ function ui_immersion:tick_chat_fab(now)
         local click_age = now - os_at
         os_edge = click_age >= -0.05 and click_age <= OS_CLICK_WINDOW_S
     end
-    local pc_down = self:get_lmb_active()
-    local pc_edge = pc_down and not self._chat_fab_pc_prev
+    local pc_down, pc_edge = self:poll_lmb_edge(self._chat_fab_pc_prev == true)
     self._chat_fab_pc_prev = pc_down
 
     if (os_edge or pc_edge) and hovered and now >= (self._chat_fab_armed_at or 0.0)
@@ -7153,7 +7152,12 @@ function ui_immersion:action_play_hypnosis(source)
         self:open_hypnosis_effect_panel(view)
         return true
     end
-    if view.hypnosis_hand_phase ~= true then return false end
+    if view.hypnosis_hand_phase ~= true then
+        if view.phase == "goddess_shuffle_window" then
+            self:show_system_toast("梵正在注视酒杯，请稍候", "info")
+        end
+        return false
+    end
     local res = self:call_executor("human_play_hypnosis", nil)
     if res.ok == true then
         self:log("Hypnosis card played via " .. tostring(source or "?"))
@@ -7681,8 +7685,7 @@ function ui_immersion:poll_directive_input(now)
         local age = now - os_at
         os_edge = age >= -0.05 and age <= OS_CLICK_WINDOW_S
     end
-    local pc_down = self:get_lmb_active()
-    local pc_edge = pc_down and not self._dir_pc_prev
+    local pc_down, pc_edge = self:poll_lmb_edge(self._dir_pc_prev == true)
     self._dir_pc_prev = pc_down
 
     local cw, ch = self:get_canvas_size(now)
@@ -9024,16 +9027,28 @@ function ui_immersion:sync_hand_check_widget(hc, view)
     end
 
     if not b then return end
-    -- Update dim tint on availability transition without rebuilding cards
-    if b.usable ~= usable then
-        b.usable = usable
-        local tint = usable and 1.0 or 0.2
-        for _, c in ipairs(b.mod_cards or {}) do
-            if is_valid(c) then
-                safe_call(safe_prop(c, "Image", nil), "SetColorAndOpacity", { R = tint, G = tint, B = tint, A = 1 })
+    -- Sync dim tint on availability transition AND heal native BP tint drift (e.g. Change SkillData / UnFocusd).
+    local hc_tint = usable and 1.0 or 0.2
+    local hc_need_tint = (b.usable ~= usable)
+    for _, c in ipairs(b.mod_cards or {}) do
+        if is_valid(c) then
+            local img = safe_prop(c, "Image", nil)
+            if is_valid(img) then
+                local drifted = false
+                local cur = safe_prop(img, "ColorAndOpacity", nil)
+                if cur ~= nil then
+                    local ok_r, r = pcall(function() return tonumber(cur.R) end)
+                    if ok_r and r ~= nil and math.abs(r - hc_tint) > 0.05 then
+                        drifted = true
+                    end
+                end
+                if hc_need_tint or drifted then
+                    safe_call(img, "SetColorAndOpacity", { R = hc_tint, G = hc_tint, B = hc_tint, A = 1 })
+                end
             end
         end
     end
+    b.usable = usable
 
     -- Focus / hover preview + focus scale/ZOrder animation (strictly read-only; never casts or consumes)
     local any_focused = false
@@ -9226,17 +9241,30 @@ function ui_immersion:tick_hypnosis_hand(view)
     local card = self:sync_hypnosis_card(hand, view)
     if not is_valid(card) then return end
     if not drawing then self:show_hypnosis_received() end
-    if drawing or not view.hypnosis_hand_phase then
+    if drawing then
         self:hide_hypnosis_preview()
         return
     end
-    local usable = state.playable or state.pending_choice
-    if self._hyp_hand and self._hyp_hand.usable ~= usable then
+    local usable = (state.playable or state.pending_choice) == true
+    local tint = usable and 1.0 or 0.2
+    local img = safe_prop(card, "Image", nil)
+    if is_valid(img) then
+        local drifted = false
+        local cur = safe_prop(img, "ColorAndOpacity", nil)
+        if cur ~= nil then
+            local ok_r, r = pcall(function() return tonumber(cur.R) end)
+            if ok_r and r ~= nil and math.abs(r - tint) > 0.05 then
+                drifted = true
+            end
+        end
+        if (not self._hyp_hand) or self._hyp_hand.usable ~= usable or drifted then
+            if self._hyp_hand then self._hyp_hand.usable = usable end
+            -- Change SkillData / native card updates dim non-native actions. Re-assert the real
+            -- hypnosis eligibility whenever usability changes OR native BP resets Image tint.
+            safe_call(img, "SetColorAndOpacity", { R = tint, G = tint, B = tint, A = 1 })
+        end
+    elseif self._hyp_hand then
         self._hyp_hand.usable = usable
-        -- Change SkillData dims non-native actions. Use the real hypnosis eligibility
-        -- with the same image tint the game applies to an unavailable skill.
-        local tint = usable and 1.0 or 0.2
-        safe_call(safe_prop(card, "Image", nil), "SetColorAndOpacity", { R = tint, G = tint, B = tint, A = 1 })
     end
     local _, focused = safe_call(card, "IsBeingNavigated")
     if focused == true and not self._dir_strip.visible and not self.chat_open

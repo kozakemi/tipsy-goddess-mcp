@@ -1,4 +1,9 @@
--- TipsyGoddessMCP In-Game Hotkeys Module (RE-UE4SS RegisterKeyBind)
+-- TipsyGoddessMCP In-Game Hotkeys Module (100% GameThread APlayerController polling)
+-- Never uses UE4SS RegisterKeyBind: in RE-UE4SS v4.0.0, RegisterKeyBind callbacks run on the
+-- UE4SS Event Loop thread directly inside the mod's shared lua_State concurrently with GameThread
+-- LoopInGameThreadWithDelay / RegisterHook callbacks, causing Lua VM stack/table corruption crashes.
+-- Instead, tick_game_thread() polls APlayerController:IsInputKeyDown / WasInputKeyJustPressed on the
+-- UE GameThread at 50Hz with rising-edge + debounce guards.
 -- Provides debounced hotkeys for:
 -- - F8:  Toggle global AI takeover pause/resume (releases any held Goddess turn immediately)
 -- - F9:  Toggle Player AI takeover pause/resume
@@ -15,24 +20,75 @@
 --          value to false to disable either one. Both are ignored while typing / while any page is open.
 -- All feedback is shown via ui:show_system_toast (top-left system channel, plain Chinese, no speaker names).
 
+local state_reader = require("state_reader")
+local is_valid     = state_reader.is_valid
+local safe_call    = state_reader.safe_call
+local same_uobj    = state_reader.same_uobj
+
 local hotkeys = {}
 hotkeys.__index = hotkeys
 
--- Resolve UE4SS global Key enum cleanly from string name (e.g. "F8" -> Key.F8)
-local function resolve_key_code(key_name)
-    if type(key_name) == "number" then
-        return key_name
+-- Map config/UE4SS key names to Unreal Engine EKeys FName strings.
+local UE_KEY_ALIASES = {
+    ESCAPE = "Escape",
+    ESC = "Escape",
+    RETURN = "Enter",
+    ENTER = "Enter",
+    SPACE = "SpaceBar",
+    SPACEBAR = "SpaceBar",
+    TAB = "Tab",
+    BACKSPACE = "BackSpace",
+    DELETE = "Delete",
+    INSERT = "Insert",
+    HOME = "Home",
+    END = "End",
+    PAGEUP = "PageUp",
+    PAGEDOWN = "PageDown",
+    LEFT = "Left",
+    RIGHT = "Right",
+    UP = "Up",
+    DOWN = "Down",
+    LEFT_MOUSE_BUTTON = "LeftMouseButton",
+    RIGHT_MOUSE_BUTTON = "RightMouseButton",
+    MIDDLE_MOUSE_BUTTON = "MiddleMouseButton",
+    ["0"] = "Zero",
+    ["1"] = "One",
+    ["2"] = "Two",
+    ["3"] = "Three",
+    ["4"] = "Four",
+    ["5"] = "Five",
+    ["6"] = "Six",
+    ["7"] = "Seven",
+    ["8"] = "Eight",
+    ["9"] = "Nine",
+}
+
+local function make_fname(str)
+    if type(FName) == "function" then
+        local ok, fn = pcall(FName, str)
+        if ok and fn ~= nil then
+            return fn
+        end
     end
+    return str
+end
+
+local function resolve_ue_key_name(key_name)
     if type(key_name) ~= "string" or key_name == "" then
         return nil
     end
-    if type(Key) == "table" then
-        local upper = key_name:upper()
-        if Key[upper] ~= nil then
-            return Key[upper]
-        end
+    local trimmed = key_name:gsub("^%s+", ""):gsub("%s+$", "")
+    if trimmed == "" then
+        return nil
     end
-    return nil
+    local upper = trimmed:upper()
+    if UE_KEY_ALIASES[upper] ~= nil then
+        return UE_KEY_ALIASES[upper]
+    end
+    if upper:match("^F%d+$") or upper:match("^[A-Z]$") then
+        return upper
+    end
+    return trimmed
 end
 
 function hotkeys.new(cfg, ipc_client, ui, executor)
@@ -42,6 +98,8 @@ function hotkeys.new(cfg, ipc_client, ui, executor)
     self.ui = ui
     self.executor = executor
     self.last_trigger = {}
+    self.bindings = {}
+    self._last_pc = nil
     self.installed = false
     -- Let the UI follow action_executor's per-turn peek flags (T5 residual marker) without touching main.lua
     if ui and type(ui.attach_executor) == "function" and executor ~= nil then
@@ -73,43 +131,84 @@ function hotkeys:can_trigger(action_name, custom_debounce_s)
     return true
 end
 
-function hotkeys:bind_safe(action_name, key_name, callback, custom_debounce_s)
-    if type(RegisterKeyBind) ~= "function" then
-        return false
+function hotkeys:get_player_controller()
+    if self.ui and type(self.ui.get_cached_pc) == "function" then
+        local pc = self.ui:get_cached_pc()
+        if is_valid(pc) then
+            return pc
+        end
     end
-    local key_code = resolve_key_code(key_name)
-    if not key_code then
+    if type(FindFirstOf) == "function" then
+        local ok1, pc1 = pcall(FindFirstOf, "BP_PlayerController_MainGame_C")
+        if ok1 and is_valid(pc1) then
+            return pc1
+        end
+        local ok2, pc2 = pcall(FindFirstOf, "PlayerController")
+        if ok2 and is_valid(pc2) then
+            return pc2
+        end
+    end
+    return nil
+end
+
+function hotkeys:bind_safe(action_name, key_name, callback, custom_debounce_s)
+    local ue_key_name = resolve_ue_key_name(key_name)
+    if not ue_key_name then
         self:log("Skipping unknown hotkey '" .. tostring(key_name) .. "' for " .. action_name)
         return false
     end
+    self.bindings[#self.bindings + 1] = {
+        action_name = action_name,
+        key_name = tostring(key_name),
+        ue_key_name = ue_key_name,
+        fkey = nil,
+        callback = callback,
+        debounce_s = custom_debounce_s,
+        was_down = false,
+    }
+    self:log(string.format("Bound %s (%s) -> %s [GameThread]", tostring(key_name), ue_key_name, action_name))
+    return true
+end
 
-    local ok, err = pcall(function()
-        RegisterKeyBind(key_code, function()
-            if not self:can_trigger(action_name, custom_debounce_s) then
-                return
-            end
-            if type(ExecuteInGameThread) == "function" then
-                ExecuteInGameThread(function()
-                    local cb_ok, cb_err = pcall(callback)
-                    if not cb_ok then
-                        self:log("Hotkey '" .. action_name .. "' error: " .. tostring(cb_err))
-                    end
-                end)
-            else
-                local cb_ok, cb_err = pcall(callback)
-                if not cb_ok then
-                    self:log("Hotkey '" .. action_name .. "' error: " .. tostring(cb_err))
-                end
-            end
-        end)
-    end)
-
-    if ok then
-        self:log(string.format("Bound %s -> %s", tostring(key_name), action_name))
-        return true
+--- Poll all registered hotkeys 100% on the UE GameThread (called from main.lua 50Hz tick).
+function hotkeys:tick_game_thread()
+    if not self.installed or #self.bindings == 0 then
+        return
     end
-    self:log(string.format("Failed to bind %s -> %s: %s", tostring(key_name), action_name, tostring(err)))
-    return false
+    local pc = self:get_player_controller()
+    if not is_valid(pc) then
+        if self._last_pc ~= nil then
+            self._last_pc = nil
+            for i = 1, #self.bindings do
+                self.bindings[i].was_down = false
+            end
+        end
+        return
+    end
+    if self._last_pc == nil or not same_uobj(self._last_pc, pc) then
+        self._last_pc = pc
+        for i = 1, #self.bindings do
+            self.bindings[i].was_down = false
+        end
+    end
+
+    for i = 1, #self.bindings do
+        local b = self.bindings[i]
+        if b.fkey == nil then
+            b.fkey = { KeyName = make_fname(b.ue_key_name) }
+        end
+        local ok_d, is_down = safe_call(pc, "IsInputKeyDown", b.fkey)
+        local ok_j, just_pressed = safe_call(pc, "WasInputKeyJustPressed", b.fkey)
+        local down = (ok_d and is_down == true) or (ok_j and just_pressed == true)
+        local rising = (ok_j and just_pressed == true) or (down and not b.was_down)
+        b.was_down = down
+        if rising and self:can_trigger(b.action_name, b.debounce_s) then
+            local cb_ok, cb_err = pcall(b.callback)
+            if not cb_ok then
+                self:log("Hotkey '" .. b.action_name .. "' error: " .. tostring(cb_err))
+            end
+        end
+    end
 end
 
 function hotkeys:install()

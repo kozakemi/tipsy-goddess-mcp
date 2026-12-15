@@ -91,6 +91,11 @@ local function run_game_thread_tick()
     local is_live_loop = (type(LoopInGameThreadWithDelay) == "function")
     local any_seat_active = ipc_client:has_any_active_seat()
 
+    -- 0. GameThread-only hotkey polling (replaces off-GameThread RegisterKeyBind callbacks)
+    run_stage_isolated("hotkeys_tick", function()
+        hotkeys:tick_game_thread()
+    end, now)
+
     -- 1. Lightweight UI tick (cached UButton clicks, Title Menu injection, chat IME focus, banners)
     run_stage_isolated("ui_tick", function()
         ui:tick_game_thread()

@@ -1860,11 +1860,13 @@ def check_menu_entry_static() -> list[str]:
             errors.append(f"pure_battle_ui.lua: legacy standalone/docked layout or bracket label '{ident}' must be gone")
     if re.search(r'"\[[^"\]]*[一-鿿]', pb_src):
         errors.append("pure_battle_ui.lua: bracketed '[...]' CJK labels must be removed")
-    # Page clicks must not depend on UButton IsPressed alone (it never fired live under UINav)
-    for needle in ("function ui_immersion:poll_page(", "GetMousePositionOnViewport", "_os_lmb_down_at", "LEFT_MOUSE_BUTTON",
-                   "self:ensure_os_mouse_bind()"):
+    # Page clicks must use GameThread PC LMB + viewport hit-testing (never off-GameThread RegisterKeyBind!)
+    for needle in ("function ui_immersion:poll_page(", "GetMousePositionOnViewport", "poll_lmb_edge", "LeftMouseButton"):
         if needle not in ui_src:
             errors.append(f"ui_immersion.lua: robust page click path missing '{needle}'")
+    for name, src in (("ui_immersion.lua", ui_src), ("hotkeys.lua", hk_src)):
+        if re.search(r"(?m)^\s*[^-\n]*\bRegisterKeyBind\s*\(", src):
+            errors.append(f"{name}: must NOT call RegisterKeyBind() (RE-UE4SS v4 off-GameThread lua_State race crash)")
     if "modal.poll(" in ui_src or "modal.poll(" in pb_src:
         errors.append("legacy IsPressed-only modal.poll( must be gone")
     if "open_ai_settings_page" not in pb_src:
@@ -1964,10 +1966,10 @@ def _run_menu_entry_suite(lua) -> list[str]:
                         end
                         return nil
                     end
-                    -- UE4SS key binds (OS-level LMB for page clicks, F5 / Esc / T / F7 from hotkeys.lua)
-                    local binds = {}
+                    -- RE-UE4SS v4 safety: neither ui_immersion nor hotkeys may call RegisterKeyBind off GameThread!
+                    local reg_keybind_calls = 0
                     _G.Key = setmetatable({}, { __index = function(_, k) return k end })
-                    _G.RegisterKeyBind = function(code, cb) binds[code] = cb end
+                    _G.RegisterKeyBind = function() reg_keybind_calls = reg_keybind_calls + 1 end
                     _G.StaticConstructObject = function(cls)
                         constructed[#constructed + 1] = cls.path
                         return mk_widget(cls.path)
@@ -1975,6 +1977,32 @@ def _run_menu_entry_suite(lua) -> list[str]:
 
                     local pc = mk_widget("pc")
                     pc.bShowMouseCursor = false
+                    local key_down, key_just = {}, {}
+                    local function key_id(k)
+                        if type(k) == "table" then
+                            local kn = k.KeyName
+                            if type(kn) == "table" and kn.ToString then return kn:ToString() end
+                            return tostring(kn or "")
+                        end
+                        return tostring(k or "")
+                    end
+                    pc.IsInputKeyDown = function(_, k) return key_down[key_id(k)] == true end
+                    pc.WasInputKeyJustPressed = function(_, k)
+                        local id = key_id(k)
+                        if key_just[id] == true then
+                            key_just[id] = false
+                            return true
+                        end
+                        return false
+                    end
+                    local function pulse_key(ue_name)
+                        key_just[ue_name] = true
+                        key_down[ue_name] = true
+                    end
+                    local function release_key(ue_name)
+                        key_down[ue_name] = false
+                        key_just[ue_name] = false
+                    end
                     local locks = { acquired = 0, released = 0 }
                     local lock_sub = {
                         IsValid = function() return true end,
@@ -2055,10 +2083,9 @@ def _run_menu_entry_suite(lua) -> list[str]:
                     assert(ui.page == nil and not ui.page_open, "settings page is lazily built, closed by default")
 
                     -- 0b. Regression: opening Pure Battle tab FIRST (before AI tab was ever opened)
-                    --     MUST immediately register OS LMB bind and accept clicks on Pure Battle rows!
-                    assert(binds.LEFT_MOUSE_BUTTON == nil and not ui._os_mouse_bound, "OS LMB bind starts unregistered")
+                    --     MUST accept GameThread PC LMB clicks on Pure Battle rows WITHOUT RegisterKeyBind!
                     assert(pb:open_panel("title_start") == true, "pb:open_panel must open unified page on pure_battle tab")
-                    assert(binds.LEFT_MOUSE_BUTTON ~= nil and ui._os_mouse_bound == true, "opening pure_battle tab first MUST register OS LMB bind")
+                    assert(reg_keybind_calls == 0, "must NEVER call off-GameThread RegisterKeyBind")
                     assert(ui.page_open == true and ui.page_tab == "pure_battle" and pb:is_panel_open(), "unified page opens directly on pure_battle tab")
                     local page = ui.page
                     assert(page ~= nil and page.backdrop ~= nil, "page shell must exist")
@@ -2072,24 +2099,26 @@ def _run_menu_entry_suite(lua) -> list[str]:
                             bid .. " idle brush must NOT be solid white")
                     end
                     assert(page.rows.primary.label.text == "开始纯对战", "title_start primary label: " .. tostring(page.rows.primary.label.text))
-                    -- Click pb:difficulty via OS LMB + layout rect (no UButton IsPressed/IsHovered!)
+                    -- Click pb:difficulty via GameThread PC LMB + layout rect (no UButton IsPressed/IsHovered!)
                     tick(0.3)
                     local diff_before = pb.draft.difficulty
                     -- pb:difficulty = col 1, row 0: x = 960 - 640 = 320, y = 228, 620x56
                     mouse.vx, mouse.vy = 400.0, 250.0
                     tick(0.05)
                     assert(page.rows["pb:difficulty"].bar.brush.R > page.rows["pb:hp_mode"].bar.brush.R, "hover highlights only the targeted Pure Battle row")
-                    binds.LEFT_MOUSE_BUTTON()
+                    pulse_key("LeftMouseButton")
                     tick(0.05)
-                    assert(pb.draft.difficulty ~= diff_before, "OS LMB click MUST toggle Pure Battle difficulty on first open")
-                    -- Click back button via OS LMB + layout rect
+                    release_key("LeftMouseButton")
+                    assert(pb.draft.difficulty ~= diff_before, "GameThread PC LMB click MUST toggle Pure Battle difficulty on first open")
+                    -- Click back button via GameThread PC LMB + layout rect
                     tick(0.3)
                     local back_idle = page.rows.back.bar.brush.R
                     mouse.vx, mouse.vy = 1700.0, 990.0
                     tick(0.05)
                     assert(page.rows.back.bar.brush.R > back_idle, "hovered back button has a visible tint")
-                    binds.LEFT_MOUSE_BUTTON()
+                    pulse_key("LeftMouseButton")
                     tick(0.05)
+                    release_key("LeftMouseButton")
                     assert(not ui.page_open and not pb:is_panel_open(), "clicking back closes unified page")
                     mouse.vx, mouse.vy = 0.0, 0.0
 
@@ -2139,14 +2168,15 @@ def _run_menu_entry_suite(lua) -> list[str]:
                     assert(input_calls[1] == "GameAndUI" and pc.bShowMouseCursor == true, "visible pre-open cursor -> GameAndUI")
                     assert(count(input_calls, "GameOnly") == 0, "must not force GameOnly when the cursor was visible")
 
-                    -- 3. Clicks WITHOUT any UButton IsPressed/IsHovered: OS LMB key bind + layout-rect hover
+                    -- 3. Clicks WITHOUT any UButton IsPressed/IsHovered: GameThread PC LMB + layout-rect hover
                     ui:open_ai_settings_page()
                     tick(0.3) -- past the anti-click-through window
                     local function click(x, y)
                         mouse.vx, mouse.vy = x, y
                         tick(0.2)
-                        binds.LEFT_MOUSE_BUTTON()
+                        pulse_key("LeftMouseButton")
                         tick(0.05)
+                        release_key("LeftMouseButton")
                     end
                     click(570, 580)
                     assert(ipc_client:get_goddess_mode() == "off", "whole native column selects native")
@@ -2157,11 +2187,11 @@ def _run_menu_entry_suite(lua) -> list[str]:
                     assert(ipc_client:get_goddess_mode() == "off", "hover cannot change the selected mode")
                     click(974, 318)
                     assert(ipc_client:get_goddess_mode() == "hell" and ipc_client.ui_settings_seq == before+1, "direct native to Hell without activating Chaos")
-                    assert(logged("[PageClick]") and logged("os_lmb=true"), "OS click diagnostic")
+                    assert(logged("[PageClick]") and logged("pc_lmb=true"), "GameThread PC click diagnostic")
                     click(974, 523)
                     assert(ipc_client.ui_settings_seq == before+1, "clicking the selected column is idempotent")
                     mouse.vx = 570
-                    binds.LEFT_MOUSE_BUTTON()
+                    ui._os_lmb_down_at = fake_now
                     fake_now = fake_now + 0.5
                     tick(0.05)
                     assert(ipc_client:get_goddess_mode() == "hell", "ignore stale OS click")
@@ -2243,31 +2273,41 @@ def _run_menu_entry_suite(lua) -> list[str]:
                     mouse.px, mouse.py = 2100.0, 450.0
                     tick(0.3)
                     local tgt_before = ui.chat_target
-                    binds.LEFT_MOUSE_BUTTON()
+                    pulse_key("LeftMouseButton")
                     tick(0.05)
-                    assert(ui.chat_target ~= tgt_before, "OS LMB + geometry hit must click the chat-target row")
+                    release_key("LeftMouseButton")
+                    assert(ui.chat_target ~= tgt_before, "PC LMB + geometry hit must click the chat-target row")
                     assert(ui.toast_text.text == "对话对象：女神", "chat target toast: " .. tostring(ui.toast_text.text))
                     c_bar.bar._geo = nil
                     mouse.px, mouse.py = 0.0, 0.0
                     ui:close_ai_settings_page()
 
-                    -- 4. F5 toggles the page; Esc closes it (hotkeys.lua bindings)
+                    -- 4. F5 toggles the page; Esc closes it (hotkeys.lua GameThread polling, ZERO RegisterKeyBind!)
                     local hk = hotkeys_mod.new(config, ipc_client, ui, nil)
                     hk:install()
-                    assert(binds.F5 ~= nil and binds.ESCAPE ~= nil and binds.T ~= nil and binds.F7 ~= nil, "F5 / Esc / T / F7 must be bound")
-                    fake_now = fake_now + 1.0
-                    binds.F5()
+                    assert(reg_keybind_calls == 0, "hotkeys:install() must NEVER call off-GameThread RegisterKeyBind")
+                    local function has_hk(ue_name)
+                        for _, b in ipairs(hk.bindings or {}) do
+                            if b.ue_key_name == ue_name then return true end
+                        end
+                        return false
+                    end
+                    assert(has_hk("F5") and has_hk("Escape") and has_hk("T") and has_hk("F7"), "F5 / Esc / T / F7 must be bound on GameThread")
+                    local function press_hk(ue_name)
+                        fake_now = fake_now + 1.0
+                        pulse_key(ue_name)
+                        hk:tick_game_thread()
+                        release_key(ue_name)
+                        hk:tick_game_thread()
+                    end
+                    press_hk("F5")
                     assert(ui.page_open == true and page.backdrop.vis == 0, "F5 must open the page")
-                    fake_now = fake_now + 1.0
-                    binds.F5()
+                    press_hk("F5")
                     assert(ui.page_open == false and page.backdrop.vis == 1, "F5 again must close the page")
-                    fake_now = fake_now + 1.0
-                    binds.F5()
-                    fake_now = fake_now + 1.0
-                    binds.ESCAPE()
+                    press_hk("F5")
+                    press_hk("Escape")
                     assert(ui.page_open == false and page.backdrop.vis == 1, "Esc must close the page")
-                    fake_now = fake_now + 1.0
-                    binds.F7()
+                    press_hk("F7")
                     assert(ui.toast_text.text:find("^对话对象：") ~= nil, "F7 toast copy: " .. tostring(ui.toast_text.text))
 
                     -- 5. Title: single unified 「模式与纯对战」 button opens the unified modal;
@@ -2406,8 +2446,9 @@ def _run_menu_entry_suite(lua) -> list[str]:
                     assert(ui:open_chat_input() == true, "chat reopens")
                     tick(0.2)
                     mouse.vx, mouse.vy = 200.0, 200.0
-                    binds.LEFT_MOUSE_BUTTON()
+                    pulse_key("LeftMouseButton")
                     tick(0.05)
+                    release_key("LeftMouseButton")
                     assert(ui.chat_open == false and ui.chat_border.vis == 1, "outside click MUST close chat input")
                     -- Direct Enter IME-delta guard: if text changes within 60ms (IME commit), stay open;
                     -- next Enter with stable text submits crisply in 60ms!
@@ -2427,8 +2468,9 @@ def _run_menu_entry_suite(lua) -> list[str]:
                     tick(0.2)
                     ui.chat_input.text = "点击发送测试"
                     mouse.vx, mouse.vy = 1320.0, 982.0
-                    binds.LEFT_MOUSE_BUTTON()
+                    pulse_key("LeftMouseButton")
                     tick(0.05)
+                    release_key("LeftMouseButton")
                     assert(ui.chat_open == false and #pushed_chats == 2, "clicking Send pill MUST submit immediately")
                     assert(pushed_chats[2].text == "点击发送测试", "Send pill text must match")
                     ui.ipc.push_human_chat = orig_push_chat

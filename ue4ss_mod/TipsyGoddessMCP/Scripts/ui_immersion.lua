@@ -1866,9 +1866,10 @@ end
 -- ============================================================================
 
 function ui_immersion:get_lmb_state()
+    local blocked = self:is_chat_input_closing()
     local pc = self:get_cached_pc()
     if not is_valid(pc) then
-        return false, false
+        return false, false, blocked
     end
     if self._lmb_key == nil then
         self._lmb_key = { KeyName = make_fname("LeftMouseButton") }
@@ -1876,23 +1877,27 @@ function ui_immersion:get_lmb_state()
     local ok_d, is_down = safe_call(pc, "IsInputKeyDown", self._lmb_key)
     local ok_j, just_pressed = safe_call(pc, "WasInputKeyJustPressed", self._lmb_key)
     local just = (ok_j and just_pressed == true) or self.modal_keys.LeftMouseButton == true
-    return (ok_d and is_down == true) or just, just
+    -- Preserve down-state tracking while the closing chat consumes the edge.
+    return (ok_d and is_down == true) or just, just and not blocked, blocked
 end
 
 function ui_immersion:get_lmb_active()
-    local down = self:get_lmb_state()
-    return down
+    local down, _, blocked = self:get_lmb_state()
+    if not blocked then return down end
 end
 
 function ui_immersion:poll_lmb_edge(prev_down)
-    local down, just = self:get_lmb_state()
-    if self:is_chat_input_closing() then return down, false end
-    local edge = just or (down and not prev_down)
+    local down, just, blocked = self:get_lmb_state()
+    local edge = not blocked and (just or (down and not prev_down))
     return down, edge
 end
 
 --- Poll one button; returns true on a debounced rising edge. state = { was_pressed, last_click }.
 local function poll_button_edge(btn, state, lmb_active, now, debounce)
+    if lmb_active == nil then
+        state.was_pressed = true
+        return false
+    end
     if not is_valid(btn) then
         state.was_pressed = false
         return false
@@ -1941,7 +1946,7 @@ function ui_immersion:poll_native_menu_clicks(now)
         return
     end
     -- A modal page covers the native menus (its backdrop blocks hover): never fire native entries under it
-    if self:is_any_modal_open() or self.chat_open or self:is_chat_input_closing(now) then
+    if self:is_any_modal_open() or self.chat_open then
         for _, st in pairs(self._native_click) do
             st.was_pressed = true -- require a fresh press after the page closes
         end
@@ -4467,13 +4472,13 @@ function ui_immersion:tick_chat_fab(now)
         if is_valid(self.chat_fab) then
             self:set_widget_vis(self.chat_fab, "chat_fab", 1)
         end
-        self._chat_fab_pc_prev = self:get_lmb_active()
+        self._chat_fab_pc_prev = self:get_lmb_state()
         return
     end
 
     if not was_visible then
         self._chat_fab_appeared_at = now
-        self._chat_fab_pc_prev = self:get_lmb_active()
+        self._chat_fab_pc_prev = self:get_lmb_state()
     end
 
     local cw, ch = self:get_canvas_size(now)
@@ -7365,7 +7370,7 @@ function ui_immersion:poll_directive_input(now)
             self._dir_hover = nil
         end
         -- P4 修正：同步记录 PC 侧 LMB 状态，避免重新出现可点物时用陈旧的上升沿误触发一次点击
-        self._dir_pc_prev = self:get_lmb_active()
+        self._dir_pc_prev = self:get_lmb_state()
         return
     end
     if self.chat_open or self.page_open or pure_battle_panel_open()
